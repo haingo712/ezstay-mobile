@@ -1,0 +1,757 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Image,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  Dimensions,
+  Linking,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import rentalPostService from '../services/rentalPostService';
+import favoriteService from '../services/favoriteService';
+import reviewService from '../services/reviewService';
+import chatService from '../services/chatService';
+
+const { width } = Dimensions.get('window');
+
+export default function RentalPostDetailScreen({ route, navigation }) {
+  const { postId } = route.params;
+  const [post, setPost] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  useEffect(() => {
+    loadPostDetail();
+  }, [postId]);
+
+  const loadPostDetail = async () => {
+    try {
+      setLoading(true);
+      
+      console.log('📡 Loading post detail for ID:', postId);
+      console.log('🔍 Post ID type:', typeof postId);
+      
+      if (!postId) {
+        throw new Error('Post ID is missing or invalid');
+      }
+      
+      let postData = null;
+      
+      try {
+        // Try to get post by ID first
+        postData = await rentalPostService.getPostById(postId);
+        console.log('📦 Post loaded via getById:', JSON.stringify(postData, null, 2));
+      } catch (getByIdError) {
+        console.warn('⚠️ getPostById failed, trying fallback to getAllPosts:', getByIdError.message);
+        
+        // Fallback: Get all posts and find the one we need
+        try {
+          const allPosts = await rentalPostService.getAllPosts();
+          console.log(`📦 Loaded ${allPosts.length} posts, searching for ID: ${postId}`);
+          
+          postData = allPosts.find(p => p.id === postId || p.id === String(postId));
+          
+          if (!postData) {
+            console.error('❌ Post not found in getAllPosts');
+            throw getByIdError; // Throw original error
+          }
+          
+          console.log('✅ Found post via getAllPosts fallback');
+        } catch (fallbackError) {
+          console.error('❌ Fallback also failed:', fallbackError);
+          throw getByIdError; // Throw original error
+        }
+      }
+      
+      if (!postData) {
+        throw new Error('Post data is null or undefined');
+      }
+      
+      setPost(postData);
+      
+      // TODO: Enable when FavoritePost API is ready
+      // const favoriteStatus = await favoriteService.isFavorite(postId);
+      // setIsFavorite(favoriteStatus);
+
+      // Load reviews if boarding house ID exists
+      if (postData.boardingHouseId) {
+        try {
+          console.log('📡 Loading reviews for house:', postData.boardingHouseId);
+          const reviewsData = await reviewService.getReviewsByHouse(postData.boardingHouseId);
+          console.log('✅ Reviews loaded:', reviewsData);
+          setReviews(Array.isArray(reviewsData) ? reviewsData.slice(0, 3) : []); // Show only first 3
+        } catch (reviewError) {
+          console.warn('⚠️ Could not load reviews:', reviewError);
+          setReviews([]); // Set empty array if reviews fail to load
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error loading post detail:', error);
+      console.error('❌ Error message:', error.message);
+      console.error('❌ Error stack:', error.stack);
+      
+      let errorMsg = 'Unable to load post details.\n\n';
+      
+      if (error.message.includes('500')) {
+        errorMsg += '⚠️ Server Error (500): The backend service encountered an error.\n\n';
+        errorMsg += 'Possible causes:\n';
+        errorMsg += '• Database connection issue\n';
+        errorMsg += '• Missing or invalid post data\n';
+        errorMsg += '• External service (Room/House/Account API) is down\n';
+        errorMsg += '• AutoMapper configuration error\n\n';
+        errorMsg += 'Please check:\n';
+        errorMsg += `• Post ID: ${postId}\n`;
+        errorMsg += '• Backend logs for detailed error\n';
+        errorMsg += '• All microservices are running';
+      } else {
+        errorMsg += error.message || 'Unknown error';
+      }
+      
+      Alert.alert(
+        'Error Loading Post', 
+        errorMsg,
+        [
+          { text: 'Go Back', onPress: () => navigation.goBack() },
+          { text: 'Retry', onPress: loadPostDetail }
+        ]
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleFavorite = async () => {
+    // TODO: Enable when FavoritePost API is ready
+    Alert.alert('Coming Soon', 'Favorite feature will be available soon!');
+    return;
+    
+    /* Original code - uncomment when backend is ready
+    try {
+      if (isFavorite) {
+        await favoriteService.removeFavorite(postId);
+        setIsFavorite(false);
+        Alert.alert('Success', 'Removed from favorites');
+      } else {
+        await favoriteService.addFavorite(postId);
+        setIsFavorite(true);
+        Alert.alert('Success', 'Added to favorites');
+      }
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
+      Alert.alert('Error', 'Unable to update favorite status');
+    }
+    */
+  };
+
+  const handleContactOwner = () => {
+    if (post?.contactPhone) {
+      Alert.alert(
+        'Contact Owner',
+        `Phone: ${post.contactPhone}`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Call',
+            onPress: () => Linking.openURL(`tel:${post.contactPhone}`),
+          },
+          {
+            text: 'Message',
+            onPress: () => Linking.openURL(`sms:${post.contactPhone}`),
+          },
+        ]
+      );
+    }
+  };
+
+  const handleSendRequest = () => {
+    navigation.navigate('SendRentalRequest', { postId, post });
+  };
+
+  const handleChatWithOwner = async () => {
+    if (!post?.authorId) {
+      Alert.alert('Error', 'Unable to start chat. Owner information not available.');
+      return;
+    }
+
+    try {
+      console.log('💬 Creating conversation for post:', postId);
+      console.log('📝 Post data:', {
+        id: post.id,
+        authorId: post.authorId,
+        title: post.title
+      });
+      
+      // Validate postId
+      if (!postId) {
+        throw new Error('Post ID is missing');
+      }
+      
+      // Validate authorId
+      if (!post.authorId) {
+        throw new Error('Owner ID is missing');
+      }
+      
+      // Create or get existing conversation for this post (passing ownerId)
+      const conversation = await chatService.createConversation(postId, post.authorId);
+      console.log('✅ Conversation response:', JSON.stringify(conversation, null, 2));
+      
+      // Try to extract chatRoomId from various possible response formats
+      let chatRoomId = conversation.chatRoomId || conversation.ChatRoomId || 
+                       conversation.id || conversation.Id ||
+                       conversation.data?.chatRoomId || conversation.data?.ChatRoomId ||
+                       conversation.data?.id || conversation.data?.Id;
+      
+      console.log('🔑 Extracted chatRoomId:', chatRoomId);
+      
+      if (!chatRoomId) {
+        console.error('❌ Full conversation object:', conversation);
+        throw new Error('No chatRoomId in response. Response: ' + JSON.stringify(conversation));
+      }
+      
+      navigation.navigate('ChatDetail', {
+        chatId: chatRoomId,
+        recipientName: post.authorName || 'Owner',
+        recipientAvatar: null,
+      });
+      
+    } catch (error) {
+      console.error('❌ Error starting chat:', error);
+      console.error('❌ Error response:', error.response?.data);
+      console.error('❌ Error status:', error.response?.status);
+      
+      let errorMessage = 'Unable to start chat.\n\n';
+      
+      if (error.response?.status === 500) {
+        errorMessage += '⚠️ Server Error (500)\n\n';
+        errorMessage += 'Possible causes:\n';
+        errorMessage += '• Post might not exist in database\n';
+        errorMessage += '• Backend service error\n';
+        errorMessage += '• Database connection issue\n\n';
+        errorMessage += `Post ID: ${postId}\n`;
+        errorMessage += `Error: ${error.response?.data?.message || error.response?.data || 'Unknown error'}`;
+      } else if (error.response?.status === 401) {
+        errorMessage += '⚠️ Authentication Error\n\n';
+        errorMessage += 'Please try logging out and logging in again.';
+      } else if (error.response?.status === 404) {
+        errorMessage += '⚠️ Post Not Found\n\n';
+        errorMessage += 'This post might have been deleted.';
+      } else {
+        errorMessage += error.response?.data?.message || error.message || 'Unknown error';
+      }
+      
+      Alert.alert(
+        'Chat Error', 
+        errorMessage,
+        [
+          { text: 'OK' }
+        ]
+      );
+    }
+  };
+
+  const handleViewAllReviews = () => {
+    if (post?.boardingHouseId) {
+      navigation.navigate('BoardingHouseDetail', { houseId: post.boardingHouseId });
+    }
+  };
+
+  const formatPrice = (price) => {
+    return new Intl.NumberFormat('vi-VN', {
+      style: 'currency',
+      currency: 'VND',
+    }).format(price);
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('vi-VN');
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#007AFF" />
+      </View>
+    );
+  }
+
+  if (!post) {
+    return (
+      <View style={styles.centerContainer}>
+        <Text>Post not found</Text>
+      </View>
+    );
+  }
+
+  const images = post.imageUrls && post.imageUrls.length > 0
+    ? post.imageUrls
+    : ['https://via.placeholder.com/400x300?text=No+Image'];
+
+  return (
+    <ScrollView style={styles.container}>
+      {/* Image Gallery */}
+      <View style={styles.imageContainer}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={(event) => {
+            const index = Math.round(event.nativeEvent.contentOffset.x / width);
+            setCurrentImageIndex(index);
+          }}
+          scrollEventThrottle={16}
+        >
+          {images.map((uri, index) => (
+            <Image
+              key={index}
+              source={{ uri }}
+              style={styles.image}
+              resizeMode="cover"
+            />
+          ))}
+        </ScrollView>
+        
+        {/* Image Counter */}
+        <View style={styles.imageCounter}>
+          <Text style={styles.imageCounterText}>
+            {currentImageIndex + 1} / {images.length}
+          </Text>
+        </View>
+
+        {/* Favorite Button */}
+        <TouchableOpacity
+          style={styles.favoriteButton}
+          onPress={handleToggleFavorite}
+        >
+          <Ionicons
+            name={isFavorite ? 'heart' : 'heart-outline'}
+            size={28}
+            color={isFavorite ? '#FF0000' : '#FFF'}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {/* Post Info */}
+      <View style={styles.infoContainer}>
+        <Text style={styles.title}>{post.title}</Text>
+        
+        <View style={styles.priceRow}>
+          <Text style={styles.price}>{formatPrice(post.price)}/month</Text>
+          <View style={styles.statusBadge}>
+            {post.postStatus === 0 ? (
+              <>
+                <Ionicons name="checkmark-circle" size={16} color="#34C759" />
+                <Text style={[styles.statusText, { color: '#34C759' }]}>Available</Text>
+              </>
+            ) : post.postStatus === 1 ? (
+              <>
+                <Ionicons name="time" size={16} color="#FF9500" />
+                <Text style={[styles.statusText, { color: '#FF9500' }]}>Pending</Text>
+              </>
+            ) : post.postStatus === 2 ? (
+              <>
+                <Ionicons name="close-circle" size={16} color="#FF3B30" />
+                <Text style={[styles.statusText, { color: '#FF3B30' }]}>Rejected</Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="pause-circle" size={16} color="#8E8E93" />
+                <Text style={[styles.statusText, { color: '#8E8E93' }]}>Inactive</Text>
+              </>
+            )}
+          </View>
+        </View>
+
+        {/* Room Details Grid */}
+        <View style={styles.detailsGrid}>
+          <View style={styles.detailCard}>
+            <Ionicons name="resize" size={20} color="#007AFF" />
+            <Text style={styles.detailLabel}>Area</Text>
+            <Text style={styles.detailValue}>{post.area}m²</Text>
+          </View>
+          
+          <View style={styles.detailCard}>
+            <Ionicons name="bed" size={20} color="#007AFF" />
+            <Text style={styles.detailLabel}>Room</Text>
+            <Text style={styles.detailValue}>{post.roomName || 'N/A'}</Text>
+          </View>
+        </View>
+
+        {/* Address */}
+        <View style={styles.infoRow}>
+          <Ionicons name="location" size={20} color="#007AFF" />
+          <Text style={styles.infoText}>{post.address || 'No address available'}</Text>
+        </View>
+
+        {/* House Name */}
+        {post.houseName && post.houseName !== 'N/A' && (
+          <View style={styles.infoRow}>
+            <Ionicons name="home" size={20} color="#007AFF" />
+            <Text style={styles.infoText}>{post.houseName}</Text>
+          </View>
+        )}
+
+        {/* Contact Phone */}
+        {post.contactPhone && post.contactPhone !== 'N/A' && (
+          <TouchableOpacity 
+            style={styles.infoRow}
+            onPress={() => Linking.openURL(`tel:${post.contactPhone}`)}
+          >
+            <Ionicons name="call" size={20} color="#34C759" />
+            <Text style={[styles.infoText, { color: '#34C759' }]}>{post.contactPhone}</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Author */}
+        <View style={styles.infoRow}>
+          <Ionicons name="person" size={20} color="#007AFF" />
+          <Text style={styles.infoText}>Posted by: {post.authorName || 'Unknown'}</Text>
+        </View>
+
+        {/* Posted Date */}
+        <View style={styles.infoRow}>
+          <Ionicons name="calendar" size={20} color="#007AFF" />
+          <Text style={styles.infoText}>Posted: {post.createdAt ? formatDate(post.createdAt) : 'N/A'}</Text>
+        </View>
+      </View>
+
+      {/* Description */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Description</Text>
+        <Text style={styles.description}>{post.description || post.content || 'No description available'}</Text>
+      </View>
+
+      {/* Reviews Section */}
+      {reviews.length > 0 && (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Reviews</Text>
+            <View style={styles.ratingContainer}>
+              <Ionicons name="star" size={20} color="#FFD700" />
+              <Text style={styles.averageRating}>
+                {(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)}
+              </Text>
+              <Text style={styles.reviewCount}>({reviews.length})</Text>
+            </View>
+          </View>
+          
+          {reviews.map((review) => (
+            <View key={review.id} style={styles.reviewCard}>
+              <View style={styles.reviewHeader}>
+                <View style={styles.reviewerInfo}>
+                  <View style={styles.avatar}>
+                    <Ionicons name="person" size={20} color="#FFF" />
+                  </View>
+                  <Text style={styles.reviewerName}>{review.userName}</Text>
+                </View>
+                <View style={styles.ratingRow}>
+                  {[...Array(5)].map((_, i) => (
+                    <Ionicons
+                      key={i}
+                      name={i < review.rating ? 'star' : 'star-outline'}
+                      size={16}
+                      color="#FFD700"
+                    />
+                  ))}
+                </View>
+              </View>
+              <Text style={styles.reviewComment}>{review.content || review.comment}</Text>
+              <Text style={styles.reviewDate}>{formatDate(review.createdAt)}</Text>
+            </View>
+          ))}
+          
+          <TouchableOpacity style={styles.viewAllButton} onPress={handleViewAllReviews}>
+            <Text style={styles.viewAllButtonText}>View All Reviews</Text>
+            <Ionicons name="arrow-forward" size={16} color="#007AFF" />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Action Buttons */}
+      <View style={styles.actionContainer}>
+        <TouchableOpacity
+          style={[styles.button, styles.chatButton]}
+          onPress={handleChatWithOwner}
+        >
+          <Ionicons name="chatbubbles" size={20} color="#FFF" />
+          <Text style={styles.buttonText}>Chat</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, styles.contactButton]}
+          onPress={handleContactOwner}
+        >
+          <Ionicons name="call" size={20} color="#FFF" />
+          <Text style={styles.buttonText}>Contact</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.button, styles.requestButton]}
+          onPress={handleSendRequest}
+        >
+          <Ionicons name="paper-plane" size={20} color="#FFF" />
+          <Text style={styles.buttonText}>Request</Text>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  imageContainer: {
+    width: width,
+    height: 300,
+    position: 'relative',
+  },
+  image: {
+    width: width,
+    height: 300,
+  },
+  imageCounter: {
+    position: 'absolute',
+    bottom: 15,
+    right: 15,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+  },
+  imageCounterText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  favoriteButton: {
+    position: 'absolute',
+    top: 15,
+    right: 15,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderRadius: 25,
+    width: 50,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  infoContainer: {
+    backgroundColor: '#FFF',
+    padding: 20,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 15,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  price: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#007AFF',
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F0F0F0',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  statusText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  detailsGrid: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 20,
+  },
+  detailCard: {
+    flex: 1,
+    backgroundColor: '#F8F9FA',
+    padding: 15,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  detailLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 8,
+  },
+  detailValue: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#333',
+    marginTop: 4,
+  },
+  areaTag: {
+    backgroundColor: '#F0F0F0',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  areaText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#666',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  infoText: {
+    marginLeft: 10,
+    fontSize: 16,
+    color: '#666',
+    flex: 1,
+  },
+  section: {
+    backgroundColor: '#FFF',
+    padding: 20,
+    marginTop: 10,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  ratingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  averageRating: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+    marginLeft: 4,
+  },
+  reviewCount: {
+    fontSize: 14,
+    color: '#666',
+  },
+  viewAllText: {
+    fontSize: 14,
+    color: '#007AFF',
+  },
+  description: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: '#666',
+  },
+  reviewCard: {
+    backgroundColor: '#F9F9F9',
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  reviewHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  reviewerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#007AFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  reviewerName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  ratingRow: {
+    flexDirection: 'row',
+  },
+  reviewComment: {
+    fontSize: 14,
+    color: '#666',
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+  reviewDate: {
+    fontSize: 12,
+    color: '#999',
+  },
+  viewAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E5E5',
+  },
+  viewAllButtonText: {
+    fontSize: 15,
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  actionContainer: {
+    flexDirection: 'row',
+    padding: 15,
+    backgroundColor: '#FFF',
+    marginTop: 10,
+    gap: 10,
+  },
+  button: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderRadius: 10,
+    gap: 8,
+  },
+  chatButton: {
+    backgroundColor: '#FF9500',
+  },
+  contactButton: {
+    backgroundColor: '#34C759',
+  },
+  requestButton: {
+    backgroundColor: '#007AFF',
+  },
+  buttonText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+});
