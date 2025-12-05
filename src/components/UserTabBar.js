@@ -2,6 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
 import HomeScreen from '../screens/HomeScreen';
@@ -13,11 +14,14 @@ import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import RentalPostDetailScreen from '../screens/RentalPostDetailScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import BoardingHouseDetailScreen from '../screens/BoardingHouseDetailScreen';
+import UserContractsScreen from '../screens/UserContractsScreen';
+import FaceRegistrationScreen from '../screens/FaceRegistrationScreen';
 
 const UserTab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
 const FavoritesStack = createNativeStackNavigator();
 const ChatStack = createNativeStackNavigator();
+const ContractsStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 
 // Home Stack Navigator
@@ -79,6 +83,19 @@ function ChatStackScreen() {
   );
 }
 
+// Contracts Stack Navigator (for User role)
+function ContractsStackScreen() {
+  return (
+    <ContractsStack.Navigator>
+      <ContractsStack.Screen 
+        name="UserContractsScreen" 
+        component={UserContractsScreen}
+        options={{ title: 'Hợp đồng' }}
+      />
+    </ContractsStack.Navigator>
+  );
+}
+
 // Settings Stack Navigator
 function SettingsStackScreen() {
   return (
@@ -98,6 +115,11 @@ function SettingsStackScreen() {
         component={ChangePasswordScreen}
         options={{ title: 'Change Password' }}
       />
+      <SettingsStack.Screen 
+        name="FaceRegistration" 
+        component={FaceRegistrationScreen}
+        options={{ title: 'Face Login' }}
+      />
     </SettingsStack.Navigator>
   );
 }
@@ -107,6 +129,8 @@ function SettingsStackScreen() {
  * Reusable component that can be used across the app
  */
 export default function UserTabBar() {
+  const insets = useSafeAreaInsets();
+  
   return (
     <UserTab.Navigator
       screenOptions={({ route }) => ({
@@ -117,6 +141,8 @@ export default function UserTabBar() {
             iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'FavoritesTab') {
             iconName = focused ? 'heart' : 'heart-outline';
+          } else if (route.name === 'ContractsTab') {
+            iconName = focused ? 'document-text' : 'document-text-outline';
           } else if (route.name === 'ChatTab') {
             iconName = focused ? 'chatbubbles' : 'chatbubbles-outline';
           } else if (route.name === 'SettingsTab') {
@@ -132,21 +158,26 @@ export default function UserTabBar() {
           backgroundColor: '#fff',
           borderTopWidth: 1,
           borderTopColor: '#f3f4f6',
-          paddingBottom: 5,
-          paddingTop: 5,
-          height: 60,
+          paddingBottom: Math.max(insets.bottom, 10),
+          paddingTop: 8,
+          height: 60 + Math.max(insets.bottom, 10),
         },
       })}
     >
       <UserTab.Screen 
         name="HomeTab" 
         component={HomeStackScreen}
-        options={{ title: 'Home' }}
+        options={{ title: 'Trang chủ' }}
       />
       <UserTab.Screen 
         name="FavoritesTab" 
         component={FavoritesStackScreen}
-        options={{ title: 'Favorites' }}
+        options={{ title: 'Yêu thích' }}
+      />
+      <UserTab.Screen 
+        name="ContractsTab" 
+        component={ContractsStackScreen}
+        options={{ title: 'Hợp đồng' }}
       />
       <UserTab.Screen 
         name="ChatTab" 
@@ -156,7 +187,7 @@ export default function UserTabBar() {
       <UserTab.Screen 
         name="SettingsTab" 
         component={SettingsStackScreen}
-        options={{ title: 'Settings' }}
+        options={{ title: 'Cài đặt' }}
       />
     </UserTab.Navigator>
   );

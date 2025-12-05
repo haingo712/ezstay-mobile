@@ -348,6 +348,22 @@ class AuthService {
   }
 
   /**
+   * Save auth token to storage
+   * @param {string} token - JWT token to save
+   * @returns {Promise<void>}
+   */
+  async saveToken(token) {
+    try {
+      console.log('💾 Saving auth token...');
+      await AsyncStorage.setItem('authToken', token);
+      console.log('✅ Token saved successfully');
+    } catch (error) {
+      console.error('Error saving token:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Get cached user info from local storage
    * @returns {Promise<Object|null>}
    */

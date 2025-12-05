@@ -15,6 +15,43 @@ class ContractService {
   }
 
   /**
+   * Get contracts for current user (Tenant/User role)
+   * Backend: GET /api/Contract/my-contract
+   */
+  async getMyContracts() {
+    try {
+      const authHeader = await this.getAuthHeader();
+      const url = `${this.apiUrl}/my-contract`;
+      
+      console.log('📡 Fetching my contracts from:', url);
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeader,
+        },
+      });
+
+      console.log('📥 Response status:', response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ API Error:', errorText);
+        throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
+      }
+
+      const data = await response.json();
+      console.log('✅ Received my contracts:', data.value?.length || data.length || 0);
+      
+      return data.value || data;
+    } catch (error) {
+      console.error('Error fetching my contracts:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Create new contract
    * Backend: POST /api/Contract
    */
@@ -277,15 +314,16 @@ class ContractService {
   }
 
   /**
-   * Sign contract with base64 signature
+   * Sign contract with signature URL
    * Backend: PUT /api/Contract/{id}/sign-contract
-   * Body: { Signature: base64String }
+   * Body: raw JSON string (not an object)
+   * C# signature: [FromBody] string ownerSignature
    */
-  async signContract(contractId, signatureBase64) {
+  async signContract(contractId, signatureUrl) {
     try {
       const authHeader = await this.getAuthHeader();
       console.log('✍️ Signing contract:', contractId);
-      console.log('🖼️ Signature length:', signatureBase64?.length);
+      console.log('🖼️ Signature URL:', signatureUrl);
 
       const response = await fetch(
         `${this.apiUrl}/${contractId}/sign-contract`,
@@ -295,7 +333,8 @@ class ContractService {
             'Content-Type': 'application/json',
             ...authHeader,
           },
-          body: JSON.stringify({ Signature: signatureBase64 }),
+          // Backend expects raw string in body, NOT an object
+          body: JSON.stringify(signatureUrl),
         }
       );
 

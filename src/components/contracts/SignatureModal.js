@@ -25,18 +25,28 @@ export default function SignatureModal({
   visible,
   onClose,
   contract,
+  userEmail = '', // Pre-filled email from user profile
   onSignatureComplete,
   onSendOtp,
   onVerifyOtp,
 }) {
   const [step, setStep] = useState(1); // 1: Draw signature, 2: Enter OTP
   const [signature, setSignature] = useState(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(userEmail);
   const [otpCode, setOtpCode] = useState('');
   const [otpId, setOtpId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+  const [isDrawing, setIsDrawing] = useState(false); // Track if user is drawing
   const signatureRef = useRef();
+  const scrollViewRef = useRef();
+
+  // Update email when userEmail prop changes
+  React.useEffect(() => {
+    if (userEmail && !email) {
+      setEmail(userEmail);
+    }
+  }, [userEmail]);
 
   const showToast = (message, type = 'error') => {
     setToast({ visible: true, message, type });
@@ -49,7 +59,7 @@ export default function SignatureModal({
   const resetModal = () => {
     setStep(1);
     setSignature(null);
-    setEmail('');
+    setEmail(userEmail || '');
     setOtpCode('');
     setOtpId(null);
     setLoading(false);
@@ -197,7 +207,13 @@ export default function SignatureModal({
             </View>
           </View>
 
-          <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+          <ScrollView 
+            ref={scrollViewRef}
+            style={styles.modalBody} 
+            showsVerticalScrollIndicator={false}
+            scrollEnabled={!isDrawing}
+            nestedScrollEnabled={true}
+          >
             {step === 1 ? (
               // Step 1: Draw Signature
               <>
@@ -211,6 +227,8 @@ export default function SignatureModal({
                     ref={signatureRef}
                     onSave={handleSignatureSave}
                     onClear={handleSignatureClear}
+                    onBegin={() => setIsDrawing(true)}
+                    onEnd={() => setIsDrawing(false)}
                   />
                 </View>
 

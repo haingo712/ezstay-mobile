@@ -32,91 +32,60 @@ export default function ChatListScreen({ navigation }) {
       console.log('💬 Loading chat list...');
       console.log('👤 Current user:', user);
       
-      const conversations = await chatService.getConversations();
+      // Determine user role: Owner (roleId=2) or User (roleId=1)
+      const userRole = user?.roleId === 2 || user?.role === 2 || user?.role === 'Owner' ? 'Owner' : 'User';
+      console.log('👤 User role:', userRole);
+      
+      const conversations = await chatService.getConversations(userRole);
       console.log(`✅ Loaded ${conversations.length} conversations`);
       console.log('Raw conversations data:', JSON.stringify(conversations, null, 2));
       
       // Transform data to ensure consistent format
       const transformedChats = conversations.map((conv) => {
-        console.log('Processing conversation:', conv);
+        console.log('Processing conversation:', JSON.stringify(conv, null, 2));
         
-        // Determine who the other person is based on current user's role
-        // If current user is the Tenant (User), show Owner's name
-        // If current user is the Owner, show Tenant's (User) name
+        // Backend returns: { id, ownerId, userId, user: {fullName, email, phone}, owner: {fullName, email, phone} }
         let otherUserName = 'Unknown User';
-        let otherUserAvatar = null;
         let otherUserId = null;
         
         const currentUserId = user?.userId || user?.id;
-        const isCurrentUserTenant = currentUserId === conv.tenantId || currentUserId === conv.TenantId;
-        const isCurrentUserOwner = currentUserId === conv.ownerId || currentUserId === conv.OwnerId;
+        const isOwner = userRole === 'Owner';
         
-        console.log(`Current user ID: ${currentUserId}, Is Tenant: ${isCurrentUserTenant}, Is Owner: ${isCurrentUserOwner}`);
+        console.log(`Current user ID: ${currentUserId}, isOwner: ${isOwner}`);
+        console.log(`Conv user:`, conv.user);
+        console.log(`Conv owner:`, conv.owner);
         
-        if (isCurrentUserTenant) {
-          // Current user is tenant, show owner's info
-          if (conv.owner?.fullName) {
-            otherUserName = conv.owner.fullName;
-            otherUserId = conv.ownerId;
-          } else if (conv.Owner?.fullName) {
-            otherUserName = conv.Owner.fullName;
-            otherUserId = conv.OwnerId;
-          }
-        } else if (isCurrentUserOwner) {
-          // Current user is owner, show tenant's info
-          if (conv.user?.fullName) {
-            otherUserName = conv.user.fullName;
-            otherUserId = conv.tenantId;
-          } else if (conv.User?.fullName) {
-            otherUserName = conv.User.fullName;
-            otherUserId = conv.TenantId;
-          }
+        if (isOwner) {
+          // Current user is owner, show tenant's (user) info
+          otherUserName = conv.user?.fullName || conv.user?.FullName || 'Tenant';
+          otherUserId = conv.userId || conv.UserId;
         } else {
-          // Fallback: try to determine from data
-          if (conv.owner?.fullName) {
-            otherUserName = conv.owner.fullName;
-            otherUserId = conv.ownerId;
-          } else if (conv.Owner?.fullName) {
-            otherUserName = conv.Owner.fullName;
-            otherUserId = conv.OwnerId;
-          } else if (conv.user?.fullName) {
-            otherUserName = conv.user.fullName;
-            otherUserId = conv.tenantId;
-          } else if (conv.User?.fullName) {
-            otherUserName = conv.User.fullName;
-            otherUserId = conv.TenantId;
-          }
+          // Current user is tenant (user), show owner's info
+          otherUserName = conv.owner?.fullName || conv.owner?.FullName || 'Owner';
+          otherUserId = conv.ownerId || conv.OwnerId;
         }
         
         console.log(`Other user: ${otherUserName} (ID: ${otherUserId})`);
         
-        // Get last message
+        // Get last message - ChatRoomResponse doesn't have lastMessage by default
         let lastMessageText = 'Start a conversation';
-        let lastMessageTime = conv.createdAt;
+        let lastMessageTime = conv.createdAt || conv.CreatedAt;
         
         if (conv.lastMessage?.content) {
           lastMessageText = conv.lastMessage.content;
-          lastMessageTime = conv.lastMessage.sentAt || conv.lastMessage.SentAt;
-        } else if (conv.LastMessage?.content) {
-          lastMessageText = conv.LastMessage.content;
-          lastMessageTime = conv.LastMessage.sentAt || conv.LastMessage.SentAt;
-        } else if (conv.LastMessage?.Content) {
-          lastMessageText = conv.LastMessage.Content;
-          lastMessageTime = conv.LastMessage.SentAt || conv.LastMessage.sentAt;
-        } else if (conv.rentalPost?.title) {
-          lastMessageText = `About: ${conv.rentalPost.title}`;
-        } else if (conv.RentalPost?.title) {
-          lastMessageText = `About: ${conv.RentalPost.title}`;
+          lastMessageTime = conv.lastMessage.sentAt;
+        } else if (conv.lastMessage?.Content) {
+          lastMessageText = conv.lastMessage.Content;
+          lastMessageTime = conv.lastMessage.SentAt;
         }
         
         return {
-          id: conv.id,
+          id: conv.id || conv.Id,
           name: otherUserName,
           lastMessage: lastMessageText,
-          time: formatTime(lastMessageTime || conv.lastMessageAt || conv.LastMessageAt || conv.createdAt),
+          time: formatTime(lastMessageTime),
           unread: conv.unreadCount || 0,
-          avatar: otherUserAvatar,
-          postTitle: conv.rentalPost?.title || conv.RentalPost?.title,
+          avatar: null,
           otherUserId: otherUserId,
         };
       });

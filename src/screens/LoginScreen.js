@@ -12,14 +12,17 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config/constants';
+import FaceLoginModal from '../components/auth/FaceLoginModal';
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [showFaceLogin, setShowFaceLogin] = useState(false);
+  const { login, loginWithToken } = useAuth();
 
   const handleLogin = async () => {
     // Validation
@@ -54,6 +57,22 @@ export default function LoginScreen({ navigation }) {
       Alert.alert('Error', 'An unexpected error occurred. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Handle face login success
+  const handleFaceLoginSuccess = async (result) => {
+    console.log('🔐 Face login success:', result);
+    
+    if (result.token && loginWithToken) {
+      // Use the token from face login
+      const success = await loginWithToken(result.token, result.user);
+      if (!success) {
+        Alert.alert('Lỗi', 'Không thể đăng nhập. Vui lòng thử lại.');
+      }
+    } else if (result.token) {
+      // Fallback: store token manually
+      Alert.alert('Thành công', 'Đăng nhập thành công!');
     }
   };
 
@@ -122,22 +141,46 @@ export default function LoginScreen({ navigation }) {
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.loginButtonText}>Login</Text>
+              <Text style={styles.loginButtonText}>Đăng nhập</Text>
             )}
+          </TouchableOpacity>
+
+          {/* Divider */}
+          <View style={styles.dividerContainer}>
+            <View style={styles.divider} />
+            <Text style={styles.dividerText}>hoặc</Text>
+            <View style={styles.divider} />
+          </View>
+
+          {/* Face Login Button */}
+          <TouchableOpacity
+            style={styles.faceLoginButton}
+            onPress={() => setShowFaceLogin(true)}
+            disabled={loading}
+          >
+            <Ionicons name="scan" size={24} color="#FFF" />
+            <Text style={styles.faceLoginButtonText}>Đăng nhập bằng khuôn mặt</Text>
           </TouchableOpacity>
 
           {/* Register Link */}
           <View style={styles.registerContainer}>
-            <Text style={styles.registerText}>Don't have an account? </Text>
+            <Text style={styles.registerText}>Chưa có tài khoản? </Text>
             <TouchableOpacity
               onPress={() => navigation.navigate('Register')}
               disabled={loading}
             >
-              <Text style={styles.registerLink}>Sign Up</Text>
+              <Text style={styles.registerLink}>Đăng ký</Text>
             </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
+
+      {/* Face Login Modal */}
+      <FaceLoginModal
+        visible={showFaceLogin}
+        onClose={() => setShowFaceLogin(false)}
+        onLoginSuccess={handleFaceLoginSuccess}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -244,6 +287,36 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 18,
     fontWeight: 'bold',
+  },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 15,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#d1d5db',
+  },
+  dividerText: {
+    marginHorizontal: 15,
+    color: '#6b7280',
+    fontSize: 14,
+  },
+  faceLoginButton: {
+    backgroundColor: '#10b981',
+    height: 54,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    gap: 10,
+  },
+  faceLoginButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   registerContainer: {
     flexDirection: 'row',

@@ -104,6 +104,12 @@ export default function SettingsScreen({ navigation }) {
           () => navigation.navigate('ChangePassword')
         )}
         {renderSettingItem(
+          'scan-outline',
+          'Face Login',
+          'Register or manage face authentication',
+          () => navigation.navigate('FaceRegistration')
+        )}
+        {renderSettingItem(
           'shield-checkmark-outline',
           'Security and Privacy',
           'Manage security settings',

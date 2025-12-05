@@ -28,6 +28,7 @@ const getApiBaseUrl = () => {
   }
   
   // Auto-detect based on platform (for emulators)
+  // Using port 7001 - Docker API Gateway exposes 7001:8080
   if (Platform.OS === 'android') {
     // Android Emulator uses 10.0.2.2 to access host machine's localhost
     return 'http://10.0.2.2:7001';
