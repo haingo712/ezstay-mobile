@@ -32,13 +32,45 @@ export default function FavoritesScreen({ navigation }) {
       
       const favoritesData = await favoriteService.getMyFavorites();
       
-      // Load full post details for each favorite
-      const postsPromises = favoritesData.map(fav => 
-        rentalPostService.getPostById(fav.postId || fav.PostId)
-      );
+      // Load full post details for each favorite and keep favoriteId
+      // Handle case where post may have been deleted
+      const postsPromises = favoritesData.map(async (fav) => {
+        const postId = fav.postId || fav.PostId;
+        const favoriteId = fav.id || fav.Id; // Keep the favorite record ID
+        try {
+          const post = await rentalPostService.getPostById(postId);
+          if (post) {
+            return { ...post, favoriteId }; // Attach favoriteId to post object
+          }
+          // Post was deleted, return placeholder to allow removal
+          return {
+            id: postId,
+            favoriteId,
+            title: '[Bài đăng đã bị xóa]',
+            isDeleted: true,
+            imageUrls: [],
+            address: 'N/A',
+            price: 0,
+            area: 0,
+          };
+        } catch (error) {
+          console.warn(`Post ${postId} not found, may have been deleted`);
+          // Return placeholder for deleted post
+          return {
+            id: postId,
+            favoriteId,
+            title: '[Bài đăng đã bị xóa]',
+            isDeleted: true,
+            imageUrls: [],
+            address: 'N/A',
+            price: 0,
+            area: 0,
+          };
+        }
+      });
       
       const posts = await Promise.all(postsPromises);
-      setFavorites(posts);
+      setFavorites(posts.filter(p => p !== null));
     } catch (error) {
       console.error('Error loading favorites:', error);
       Alert.alert('Error', 'Unable to load favorites');
@@ -53,7 +85,7 @@ export default function FavoritesScreen({ navigation }) {
     setRefreshing(false);
   };
 
-  const handleRemoveFavorite = async (postId) => {
+  const handleRemoveFavorite = async (favoriteId, postId) => {
     Alert.alert(
       'Confirm',
       'Are you sure you want to remove this from favorites?',
@@ -64,7 +96,8 @@ export default function FavoritesScreen({ navigation }) {
           style: 'destructive',
           onPress: async () => {
             try {
-              await favoriteService.removeFavorite(postId);
+              // Use favoriteId (not postId) to remove from backend
+              await favoriteService.removeFavorite(favoriteId);
               setFavorites(favorites.filter(post => post.id !== postId));
               Alert.alert('Success', 'Removed from favorites');
             } catch (error) {
@@ -77,6 +110,11 @@ export default function FavoritesScreen({ navigation }) {
   };
 
   const handlePostPress = (post) => {
+    // Don't navigate if post was deleted
+    if (post.isDeleted) {
+      Alert.alert('Thông báo', 'Bài đăng này đã bị xóa. Bạn có thể xóa khỏi danh sách yêu thích.');
+      return;
+    }
     navigation.navigate('RentalPostDetail', { postId: post.id });
   };
 
@@ -88,6 +126,33 @@ export default function FavoritesScreen({ navigation }) {
   };
 
   const renderPostCard = ({ item }) => {
+    // Handle deleted posts
+    if (item.isDeleted) {
+      return (
+        <View style={[styles.postCard, { backgroundColor: '#f5f5f5', opacity: 0.7 }]}>
+          <View style={[styles.postImage, { backgroundColor: '#ddd', justifyContent: 'center', alignItems: 'center' }]}>
+            <Ionicons name="trash-outline" size={40} color="#999" />
+          </View>
+          
+          <View style={styles.postInfo}>
+            <Text style={[styles.postTitle, { color: '#999' }]} numberOfLines={2}>
+              {item.title}
+            </Text>
+            <Text style={{ color: '#999', fontSize: 12, marginTop: 5 }}>
+              Bài đăng này đã bị xóa
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.removeButton}
+            onPress={() => handleRemoveFavorite(item.favoriteId, item.id)}
+          >
+            <Ionicons name="close-circle" size={24} color="#FF3B30" />
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
     const imageUrl = item.imageUrls && item.imageUrls.length > 0
       ? item.imageUrls[0]
       : 'https://via.placeholder.com/150x150?text=No+Image';
@@ -124,7 +189,7 @@ export default function FavoritesScreen({ navigation }) {
 
         <TouchableOpacity
           style={styles.removeButton}
-          onPress={() => handleRemoveFavorite(item.id)}
+          onPress={() => handleRemoveFavorite(item.favoriteId, item.id)}
         >
           <Ionicons name="heart" size={24} color="#FF0000" />
         </TouchableOpacity>

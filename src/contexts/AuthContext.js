@@ -100,6 +100,34 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Login with token (for face login, social login, etc.)
+  const loginWithToken = async (token, userData = null) => {
+    try {
+      console.log('🔐 [AuthContext] Login with token...');
+      
+      // Save token using authService
+      await authService.saveToken(token);
+      
+      // If user data is provided, use it
+      if (userData) {
+        console.log('✅ [AuthContext] Using provided user data:', userData);
+        setUser(userData);
+        await authService.cacheUserInfo(userData);
+      } else {
+        // Fetch user info from backend
+        const userInfo = await authService.getUserInfo();
+        console.log('✅ [AuthContext] Fetched user info:', userInfo);
+        setUser(userInfo);
+      }
+      
+      setIsAuthenticated(true);
+      return true;
+    } catch (error) {
+      console.error('❌ [AuthContext] Login with token error:', error);
+      return false;
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -107,6 +135,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         isAuthenticated,
         login,
+        loginWithToken,
         logout,
         register,
         updateUser,

@@ -2,6 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
 import OwnerDashboardScreen from '../screens/OwnerDashboardScreen';
@@ -19,6 +20,7 @@ import CreatePostScreen from '../screens/CreatePostScreen';
 import EditPostScreen from '../screens/EditPostScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import ContractsScreen from '../screens/ContractsScreen';
+import FaceRegistrationScreen from '../screens/FaceRegistrationScreen';
 
 const OwnerTab = createBottomTabNavigator();
 const DashboardStack = createNativeStackNavigator();
@@ -138,6 +140,11 @@ function SettingsStackScreen() {
         component={ChangePasswordScreen}
         options={{ title: 'Change Password' }}
       />
+      <SettingsStack.Screen 
+        name="FaceRegistration" 
+        component={FaceRegistrationScreen}
+        options={{ title: 'Face Login' }}
+      />
     </SettingsStack.Navigator>
   );
 }
@@ -147,6 +154,8 @@ function SettingsStackScreen() {
  * Reusable component that can be used across the app
  */
 export default function OwnerTabBar() {
+  const insets = useSafeAreaInsets();
+  
   return (
     <OwnerTab.Navigator
       screenOptions={({ route }) => ({
@@ -174,9 +183,9 @@ export default function OwnerTabBar() {
           backgroundColor: '#fff',
           borderTopWidth: 1,
           borderTopColor: '#f3f4f6',
-          paddingBottom: 5,
-          paddingTop: 5,
-          height: 60,
+          paddingBottom: Math.max(insets.bottom, 10),
+          paddingTop: 8,
+          height: 60 + Math.max(insets.bottom, 10),
         },
       })}
     >

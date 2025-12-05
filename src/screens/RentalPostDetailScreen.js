@@ -175,17 +175,21 @@ export default function RentalPostDetailScreen({ route, navigation }) {
   };
 
   const handleChatWithOwner = async () => {
-    if (!post?.authorId) {
-      Alert.alert('Error', 'Unable to start chat. Owner information not available.');
+    // Check for authorId with both camelCase and PascalCase
+    const ownerId = post?.authorId || post?.AuthorId;
+    
+    if (!ownerId) {
+      console.error('❌ Missing authorId in post:', JSON.stringify(post, null, 2));
+      Alert.alert('Lỗi', 'Không tìm thấy thông tin chủ nhà. Vui lòng thử lại.');
       return;
     }
 
     try {
       console.log('💬 Creating conversation for post:', postId);
       console.log('📝 Post data:', {
-        id: post.id,
-        authorId: post.authorId,
-        title: post.title
+        id: post.id || post.Id,
+        authorId: ownerId,
+        title: post.title || post.Title
       });
       
       // Validate postId
@@ -193,20 +197,16 @@ export default function RentalPostDetailScreen({ route, navigation }) {
         throw new Error('Post ID is missing');
       }
       
-      // Validate authorId
-      if (!post.authorId) {
-        throw new Error('Owner ID is missing');
-      }
-      
-      // Create or get existing conversation for this post (passing ownerId)
-      const conversation = await chatService.createConversation(postId, post.authorId);
+      // Create or get existing conversation (passing ownerId)
+      const conversation = await chatService.createConversation(postId, ownerId);
       console.log('✅ Conversation response:', JSON.stringify(conversation, null, 2));
       
-      // Try to extract chatRoomId from various possible response formats
-      let chatRoomId = conversation.chatRoomId || conversation.ChatRoomId || 
-                       conversation.id || conversation.Id ||
-                       conversation.data?.chatRoomId || conversation.data?.ChatRoomId ||
-                       conversation.data?.id || conversation.data?.Id;
+      // Backend returns ChatRoomResponse: { id, ownerId, userId, ... }
+      // The 'id' field IS the chatRoomId
+      let chatRoomId = conversation.id || conversation.Id || 
+                       conversation.chatRoomId || conversation.ChatRoomId ||
+                       conversation.data?.id || conversation.data?.Id ||
+                       conversation.data?.chatRoomId || conversation.data?.ChatRoomId;
       
       console.log('🔑 Extracted chatRoomId:', chatRoomId);
       
@@ -217,7 +217,7 @@ export default function RentalPostDetailScreen({ route, navigation }) {
       
       navigation.navigate('ChatDetail', {
         chatId: chatRoomId,
-        recipientName: post.authorName || 'Owner',
+        recipientName: post.authorName || post.AuthorName || 'Chủ nhà',
         recipientAvatar: null,
       });
       

@@ -23,13 +23,27 @@ class ChatService {
   }
 
   // Get all conversations for current user
-  async getConversations() {
+  // Backend uses different endpoints for User and Owner roles
+  async getConversations(role = 'User') {
     try {
+      // Determine endpoint based on role
+      const endpoint = role === 'Owner' 
+        ? `${this.baseURL}/chat-room/owner` 
+        : `${this.baseURL}/chat-room/user`;
+      
       console.log('📡 Fetching conversations...');
-      console.log('📍 API URL:', `${this.baseURL}`);
+      console.log('📍 API URL:', endpoint);
+      console.log('👤 Role:', role);
       
       const token = await this.getAuthToken();
-      const response = await axios.get(`${this.baseURL}`, {
+      console.log('🔑 Token:', token ? `${token.substring(0, 50)}...` : 'NULL');
+      
+      if (!token) {
+        console.error('❌ No auth token available for chat');
+        throw new Error('No authentication token');
+      }
+      
+      const response = await axios.get(endpoint, {
         headers: { Authorization: `Bearer ${token}` },
       });
       
@@ -48,7 +62,14 @@ class ChatService {
       return data;
     } catch (error) {
       console.error('💥 Error getting conversations:', error.message);
+      console.error('💥 Error status:', error.response?.status);
       console.error('💥 Error details:', error.response?.data);
+      
+      if (error.response?.status === 403) {
+        console.error('🚫 403 Forbidden - Check if role in token matches [User, Owner]');
+        console.error('🔍 Make sure you are logged in with correct account');
+      }
+      
       throw error;
     }
   }
@@ -80,18 +101,26 @@ class ChatService {
   }
 
   // Send a message (via HTTP, before SignalR integration)
-  // Backend: POST /api/Chat/message?chatRoomId={chatRoomId}
-  // Body: { Content: string }
+  // Backend: POST /api/Chat/message/{chatRoomId}
+  // Body: FormData with Content field
   async sendMessage(chatRoomId, content) {
     try {
       console.log(`📤 Sending message to chat ${chatRoomId}...`);
       
       const token = await this.getAuthToken();
+      
+      // Backend expects FormData, not JSON
+      const formData = new FormData();
+      formData.append('Content', content);
+      
       const response = await axios.post(
-        `${this.baseURL}/message?chatRoomId=${chatRoomId}`,
-        { Content: content },
+        `${this.baseURL}/message/${chatRoomId}`,
+        formData,
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'multipart/form-data',
+          },
         }
       );
       
@@ -105,43 +134,62 @@ class ChatService {
   }
 
   // Create new conversation with a user
-  // Backend: POST /api/Chat?postId={postId}&ownerId={ownerId}
+  // Backend: POST /api/Chat/{ownerId}
   async createConversation(postId, ownerId = null, initialMessage = null) {
     try {
       console.log(`📝 Creating conversation for post ${postId}...`);
-      if (ownerId) {
-        console.log(`👤 OwnerId provided: ${ownerId}`);
-      }
+      console.log(`👤 OwnerId: ${ownerId}`);
       
       const token = await this.getAuthToken();
       
-      // Build URL with both postId and ownerId
-      let url = `${this.baseURL}?postId=${postId}`;
-      if (ownerId) {
-        url += `&ownerId=${ownerId}`;
+      if (!token) {
+        throw new Error('Bạn cần đăng nhập để chat');
       }
       
+      if (!ownerId) {
+        throw new Error('Thiếu thông tin chủ nhà');
+      }
+      
+      // Backend expects: POST /api/Chat/{ownerId}
+      const url = `${this.baseURL}/${ownerId}`;
+      
       console.log(`📡 API URL: ${url}`);
+      console.log(`🔑 Token: ${token.substring(0, 30)}...`);
       
       const response = await axios.post(
         url,
         initialMessage ? { Content: initialMessage } : {},
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
         }
       );
       
       console.log('✅ Conversation created');
+      console.log('📦 Response status:', response.status);
       console.log('📦 Response data:', JSON.stringify(response.data, null, 2));
       
-      // Handle wrapped response: { data: {...}, success: true }
+      // Handle ApiResponse wrapper: { data: {...}, success: true, message: "ok" }
       const conversationData = response.data?.data || response.data?.Data || response.data;
-      console.log('📦 Extracted conversation:', conversationData);
+      console.log('📦 Extracted conversation:', JSON.stringify(conversationData, null, 2));
       
       return conversationData;
     } catch (error) {
       console.error('💥 Error creating conversation:', error.message);
-      console.error('💥 Error response:', error.response?.data);
+      console.error('💥 Error status:', error.response?.status);
+      console.error('💥 Error response:', JSON.stringify(error.response?.data, null, 2));
+      
+      // Rethrow with more context
+      if (error.response?.status === 500) {
+        throw new Error('Lỗi server. Vui lòng thử lại sau.');
+      } else if (error.response?.status === 401) {
+        throw new Error('Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.');
+      } else if (error.response?.status === 403) {
+        throw new Error('Bạn không có quyền thực hiện thao tác này.');
+      }
+      
       throw error;
     }
   }

@@ -234,6 +234,67 @@ class ImageService {
       };
     });
   }
+
+  /**
+   * Upload signature from base64 data URL (used by signature canvas)
+   * @param {string} base64Data - Base64 data URL (e.g., "data:image/png;base64,...")
+   * @returns {Promise<string>} - URL of uploaded signature image
+   */
+  async uploadSignatureFromBase64(base64Data) {
+    try {
+      console.log('🖌️ Uploading signature from base64...');
+      console.log('📝 Base64 length:', base64Data?.length);
+      
+      const authHeader = await this.getAuthHeader();
+      
+      const formData = new FormData();
+      
+      // Convert base64 to file format for React Native
+      // base64Data format: "data:image/png;base64,..." 
+      const base64String = base64Data.includes('base64,') 
+        ? base64Data.split('base64,')[1] 
+        : base64Data;
+      
+      formData.append('File', {
+        uri: base64Data, // React Native can handle data URI
+        name: `signature_${Date.now()}.png`,
+        type: 'image/png',
+      });
+
+      console.log('📡 Sending signature to:', `${this.apiUrl}/upload`);
+      const response = await fetch(`${this.apiUrl}/upload`, {
+        method: 'POST',
+        headers: {
+          ...authHeader,
+        },
+        body: formData,
+      });
+
+      console.log('📥 Response status:', response.status);
+
+      if (!response.ok) {
+        let errorText = '';
+        try {
+          errorText = await response.text();
+          console.error('❌ Error response:', errorText);
+        } catch (e) {
+          console.error('❌ Could not read error:', e);
+        }
+        throw new Error(`Upload signature failed: ${errorText || response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('✅ Response data:', JSON.stringify(data, null, 2));
+      
+      const url = data.url || data.Url;
+      console.log('✅ Signature uploaded:', url);
+      
+      return url;
+    } catch (error) {
+      console.error('💥 Error uploading signature:', error);
+      throw error;
+    }
+  }
 }
 
 export default new ImageService();

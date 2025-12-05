@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import {
   View,
   Text,
@@ -11,9 +11,13 @@ import SignatureCanvas from 'react-native-signature-canvas';
 
 const { width } = Dimensions.get('window');
 
-export default function SignaturePad({ onSave, onClear }) {
+const SignaturePad = forwardRef(({ onSave, onClear, onBegin, onEnd }, ref) => {
   const signatureRef = useRef(null);
   const [hasSignature, setHasSignature] = useState(false);
+
+  useImperativeHandle(ref, () => ({
+    clearSignature: handleClear,
+  }));
 
   const handleSignature = (signature) => {
     console.log('📝 Signature captured');
@@ -32,8 +36,19 @@ export default function SignaturePad({ onSave, onClear }) {
     }
   };
 
+  const handleBegin = () => {
+    console.log('✍️ Started drawing');
+    if (onBegin) {
+      onBegin();
+    }
+  };
+
   const handleEnd = () => {
+    console.log('✍️ Stopped drawing');
     signatureRef.current?.readSignature();
+    if (onEnd) {
+      onEnd();
+    }
   };
 
   const style = `.m-signature-pad {
@@ -50,6 +65,10 @@ export default function SignaturePad({ onSave, onClear }) {
   body, html {
     width: 100%;
     height: 100%;
+    touch-action: none;
+  }
+  canvas {
+    touch-action: none;
   }`;
 
   return (
@@ -58,6 +77,7 @@ export default function SignaturePad({ onSave, onClear }) {
         <SignatureCanvas
           ref={signatureRef}
           onOK={handleSignature}
+          onBegin={handleBegin}
           onEnd={handleEnd}
           descriptionText=""
           clearText="Clear"
@@ -75,22 +95,24 @@ export default function SignaturePad({ onSave, onClear }) {
           onPress={handleClear}
         >
           <Ionicons name="trash-outline" size={20} color="#FF3B30" />
-          <Text style={styles.clearButtonText}>Clear</Text>
+          <Text style={styles.clearButtonText}>Xóa</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.saveButton}
-          onPress={handleEnd}
+          onPress={() => signatureRef.current?.readSignature()}
         >
           <Ionicons name="checkmark-circle" size={20} color="#FFF" />
-          <Text style={styles.saveButtonText}>Done</Text>
+          <Text style={styles.saveButtonText}>Lưu</Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.hint}>Sign above with your finger</Text>
+      <Text style={styles.hint}>Ký tên bằng ngón tay trong khung ở trên</Text>
     </View>
   );
-}
+});
+
+export default SignaturePad;
 
 const styles = StyleSheet.create({
   container: {

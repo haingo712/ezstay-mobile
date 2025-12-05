@@ -7,7 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  */
 class FavoriteService {
   constructor() {
-    this.apiUrl = `${API_BASE_URL}/api/FavoritePost`;
+    // Note: Backend route is /api/FavoritePosts (with 's')
+    this.apiUrl = `${API_BASE_URL}/api/FavoritePosts`;
   }
 
   async getAuthHeader() {

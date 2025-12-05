@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import contractService from '../services/contractService';
 import otpService from '../services/otpService';
+import imageService from '../services/imageService';
 import roomService from '../services/roomService';
 import ContractCard from '../components/contracts/ContractCard';
 import SignatureModal from '../components/contracts/SignatureModal';
@@ -23,7 +24,19 @@ import ContractDetailModal from '../components/contracts/ContractDetailModal';
 import CreateContractModal from '../components/contracts/CreateContractModal';
 
 export default function ContractsScreen({ route, navigation }) {
-  const { houseId, houseName } = route.params;
+  const { houseId, houseName } = route.params || {};
+  
+  // Redirect if no houseId provided
+  React.useEffect(() => {
+    if (!houseId) {
+      Alert.alert(
+        'Select Boarding House',
+        'Please select a boarding house first to manage contracts.',
+        [{ text: 'OK', onPress: () => navigation.navigate('MyBoardingHouses') }]
+      );
+    }
+  }, [houseId]);
+
   const [contracts, setContracts] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,8 +55,10 @@ export default function ContractsScreen({ route, navigation }) {
 
   useFocusEffect(
     useCallback(() => {
-      loadContracts();
-      loadRooms();
+      if (houseId) {
+        loadContracts();
+        loadRooms();
+      }
     }, [houseId])
   );
 
@@ -114,6 +129,24 @@ export default function ContractsScreen({ route, navigation }) {
   };
 
   const handleSign = (contract) => {
+    // Kiểm tra xem người thuê đã ký chưa - Owner chỉ được ký sau khi Tenant đã ký
+    const tenantSignature = contract.tenantSignature || contract.TenantSignature;
+    if (!tenantSignature) {
+      Alert.alert(
+        'Không thể ký',
+        'Người thuê chưa ký hợp đồng. Vui lòng đợi người thuê ký trước.',
+        [{ text: 'Đã hiểu', style: 'default' }]
+      );
+      return;
+    }
+    
+    // Kiểm tra xem Owner đã ký chưa
+    const ownerSignature = contract.ownerSignature || contract.OwnerSignature;
+    if (ownerSignature) {
+      Alert.alert('Thông báo', 'Bạn đã ký hợp đồng này rồi');
+      return;
+    }
+    
     setSelectedContract(contract);
     setShowSignatureModal(true);
   };
@@ -165,17 +198,28 @@ export default function ContractsScreen({ route, navigation }) {
     return await otpService.sendContractOtp(contractId, email);
   };
 
-  const handleVerifyOtp = async (contract, otpId, otpCode, signature) => {
+  const handleVerifyOtp = async (contract, otpId, otpCode, signatureBase64) => {
     const contractId = contract?.id || contract?.Id;
 
     // Step 1: Verify OTP
     const verifyResult = await otpService.verifyContractOtp(otpId, otpCode);
     if (!verifyResult || !verifyResult.success) {
-      throw new Error(verifyResult?.message || 'Invalid OTP code');
+      throw new Error(verifyResult?.message || 'Mã OTP không đúng');
     }
 
-    // Step 2: Sign contract
-    await contractService.signContract(contractId, signature);
+    // Step 2: Upload signature image to get URL
+    console.log('📤 Uploading signature image...');
+    let signatureUrl;
+    try {
+      signatureUrl = await imageService.uploadSignatureFromBase64(signatureBase64);
+      console.log('✅ Signature uploaded, URL:', signatureUrl);
+    } catch (uploadError) {
+      console.error('❌ Error uploading signature:', uploadError);
+      throw new Error('Không thể tải lên chữ ký. Vui lòng thử lại!');
+    }
+
+    // Step 3: Sign contract with signature URL
+    await contractService.signContract(contractId, signatureUrl);
   };
 
   const handleSignatureComplete = async () => {

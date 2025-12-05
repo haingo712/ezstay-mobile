@@ -196,9 +196,9 @@ export default function OwnerDashboardScreen({ navigation }) {
         <QuickActionCard
           icon="document-attach"
           title="Contracts"
-          description="Manage rental contracts"
+          description="Select a boarding house to manage contracts"
           color="#5856D6"
-          onPress={() => navigation.navigate('Contracts')}
+          onPress={() => navigation.navigate('MyBoardingHouses')}
         />
 
         <QuickActionCard
