@@ -44,38 +44,6 @@ export default function MyPostsScreen({ navigation }) {
     setRefreshing(false);
   };
 
-  const handleToggleActive = async (post) => {
-    const newStatus = !post.isActive;
-    const action = newStatus ? 'activate' : 'deactivate';
-
-    Alert.alert(
-      'Confirm',
-      `Are you sure you want to ${action} this post?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          onPress: async () => {
-            try {
-              await rentalPostService.updatePost(post.id, {
-                title: post.title,
-                content: post.content,
-                contactPhone: post.contactPhone,
-                imageUrls: post.imageUrls,
-                isActive: newStatus,
-              });
-              
-              Alert.alert('Success', `Post ${action}d successfully`);
-              loadPosts();
-            } catch (error) {
-              Alert.alert('Error', `Unable to ${action} post`);
-            }
-          },
-        },
-      ]
-    );
-  };
-
   const handleDeletePost = (post) => {
     Alert.alert(
       'Confirm Delete',
@@ -167,17 +135,6 @@ export default function MyPostsScreen({ navigation }) {
         </View>
 
         <View style={styles.actionButtons}>
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => handleToggleActive(item)}
-          >
-            <Ionicons
-              name={item.isActive ? 'eye-off-outline' : 'eye-outline'}
-              size={22}
-              color={item.isActive ? '#999' : '#34C759'}
-            />
-          </TouchableOpacity>
-
           <TouchableOpacity
             style={styles.iconButton}
             onPress={() => navigation.navigate('EditPost', { post: item })}

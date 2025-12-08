@@ -276,9 +276,9 @@ const styles = StyleSheet.create({
   camera: {
     flex: 1,
   },
-  cameraFlip: {
-    transform: [{ scaleY: -1 }],  // Flip vertically to fix upside down camera
-  },
+  // cameraFlip: {
+  //   transform: [{ scaleY: -1 }],  // Flip vertically to fix upside down camera
+  // },
   cameraEmulator: {
     transform: [{ rotate: '90deg' }],
   },

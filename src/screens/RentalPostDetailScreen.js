@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import {
   View,
   Text,
@@ -9,9 +9,9 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { AuthContext } from '../contexts/AuthContext';
 import rentalPostService from '../services/rentalPostService';
 import favoriteService from '../services/favoriteService';
 import reviewService from '../services/reviewService';
@@ -21,10 +21,12 @@ const { width } = Dimensions.get('window');
 
 export default function RentalPostDetailScreen({ route, navigation }) {
   const { postId } = route.params;
+  const { user } = useContext(AuthContext);
   const [post, setPost] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [favoriteId, setFavoriteId] = useState(null); // Track favorite ID for deletion
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
@@ -76,9 +78,14 @@ export default function RentalPostDetailScreen({ route, navigation }) {
       
       setPost(postData);
       
-      // TODO: Enable when FavoritePost API is ready
-      // const favoriteStatus = await favoriteService.isFavorite(postId);
-      // setIsFavorite(favoriteStatus);
+      // Check if post is favorited
+      try {
+        const favoriteStatus = await favoriteService.checkFavorite(postId);
+        setIsFavorite(favoriteStatus.isFavorite);
+        setFavoriteId(favoriteStatus.favoriteId);
+      } catch (favError) {
+        console.warn('⚠️ Could not load favorite status:', favError);
+      }
 
       // Load reviews if boarding house ID exists
       if (postData.boardingHouseId) {
@@ -128,45 +135,27 @@ export default function RentalPostDetailScreen({ route, navigation }) {
   };
 
   const handleToggleFavorite = async () => {
-    // TODO: Enable when FavoritePost API is ready
-    Alert.alert('Coming Soon', 'Favorite feature will be available soon!');
-    return;
-    
-    /* Original code - uncomment when backend is ready
     try {
       if (isFavorite) {
-        await favoriteService.removeFavorite(postId);
+        // Remove from favorites using favoriteId
+        if (!favoriteId) {
+          throw new Error('Favorite ID not found');
+        }
+        await favoriteService.removeFavorite(favoriteId);
         setIsFavorite(false);
-        Alert.alert('Success', 'Removed from favorites');
+        setFavoriteId(null);
+        Alert.alert('Thành công', 'Đã xóa khỏi yêu thích');
       } else {
-        await favoriteService.addFavorite(postId);
+        // Add to favorites
+        const result = await favoriteService.addFavorite(postId);
+        const newFavoriteId = result?.id || result?.Id || result?.data?.id || result?.data?.Id;
         setIsFavorite(true);
-        Alert.alert('Success', 'Added to favorites');
+        setFavoriteId(newFavoriteId);
+        Alert.alert('Thành công', 'Đã thêm vào yêu thích');
       }
     } catch (error) {
       console.error('Error toggling favorite:', error);
-      Alert.alert('Error', 'Unable to update favorite status');
-    }
-    */
-  };
-
-  const handleContactOwner = () => {
-    if (post?.contactPhone) {
-      Alert.alert(
-        'Contact Owner',
-        `Phone: ${post.contactPhone}`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Call',
-            onPress: () => Linking.openURL(`tel:${post.contactPhone}`),
-          },
-          {
-            text: 'Message',
-            onPress: () => Linking.openURL(`sms:${post.contactPhone}`),
-          },
-        ]
-      );
+      Alert.alert('Lỗi', error.message || 'Không thể cập nhật trạng thái yêu thích');
     }
   };
 
@@ -397,17 +386,6 @@ export default function RentalPostDetailScreen({ route, navigation }) {
           </View>
         )}
 
-        {/* Contact Phone */}
-        {post.contactPhone && post.contactPhone !== 'N/A' && (
-          <TouchableOpacity 
-            style={styles.infoRow}
-            onPress={() => Linking.openURL(`tel:${post.contactPhone}`)}
-          >
-            <Ionicons name="call" size={20} color="#34C759" />
-            <Text style={[styles.infoText, { color: '#34C759' }]}>{post.contactPhone}</Text>
-          </TouchableOpacity>
-        )}
-
         {/* Author */}
         <View style={styles.infoRow}>
           <Ionicons name="person" size={20} color="#007AFF" />
@@ -473,32 +451,26 @@ export default function RentalPostDetailScreen({ route, navigation }) {
         </View>
       )}
 
-      {/* Action Buttons */}
-      <View style={styles.actionContainer}>
-        <TouchableOpacity
-          style={[styles.button, styles.chatButton]}
-          onPress={handleChatWithOwner}
-        >
-          <Ionicons name="chatbubbles" size={20} color="#FFF" />
-          <Text style={styles.buttonText}>Chat</Text>
-        </TouchableOpacity>
+      {/* Action Buttons - Only show if user is not the owner */}
+      {user && post && user.id !== post.authorId && (
+        <View style={styles.actionContainer}>
+          <TouchableOpacity
+            style={[styles.button, styles.chatButton]}
+            onPress={handleChatWithOwner}
+          >
+            <Ionicons name="chatbubbles" size={20} color="#FFF" />
+            <Text style={styles.buttonText}>Chat</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.button, styles.contactButton]}
-          onPress={handleContactOwner}
-        >
-          <Ionicons name="call" size={20} color="#FFF" />
-          <Text style={styles.buttonText}>Contact</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.button, styles.requestButton]}
-          onPress={handleSendRequest}
-        >
-          <Ionicons name="paper-plane" size={20} color="#FFF" />
-          <Text style={styles.buttonText}>Request</Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={[styles.button, styles.requestButton]}
+            onPress={handleSendRequest}
+          >
+            <Ionicons name="paper-plane" size={20} color="#FFF" />
+            <Text style={styles.buttonText}>Request</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }

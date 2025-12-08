@@ -18,6 +18,7 @@ import BoardingHouseDetailScreen from '../screens/BoardingHouseDetailScreen';
 import ManageRoomsScreen from '../screens/ManageRoomsScreen';
 import CreatePostScreen from '../screens/CreatePostScreen';
 import EditPostScreen from '../screens/EditPostScreen';
+import RentalPostDetailScreen from '../screens/RentalPostDetailScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import ContractsScreen from '../screens/ContractsScreen';
 import FaceRegistrationScreen from '../screens/FaceRegistrationScreen';
@@ -32,11 +33,16 @@ const SettingsStack = createNativeStackNavigator();
 // Dashboard Stack Navigator
 function DashboardStackScreen() {
   return (
-    <DashboardStack.Navigator>
+    <DashboardStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <DashboardStack.Screen 
         name="DashboardScreen" 
         component={OwnerDashboardScreen}
-        options={{ title: 'Dashboard' }}
+        options={{ title: 'Tổng quan' }}
       />
       <DashboardStack.Screen 
         name="Contracts" 
@@ -50,11 +56,16 @@ function DashboardStackScreen() {
 // Properties Stack Navigator
 function PropertiesStackScreen() {
   return (
-    <PropertiesStack.Navigator>
+    <PropertiesStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <PropertiesStack.Screen 
         name="MyBoardingHousesScreen" 
         component={MyBoardingHousesScreen}
-        options={{ title: 'My Houses' }}
+        options={{ title: 'Nhà trọ' }}
       />
       <PropertiesStack.Screen 
         name="CreateBoardingHouse" 
@@ -83,11 +94,16 @@ function PropertiesStackScreen() {
 // Posts Stack Navigator
 function PostsStackScreen() {
   return (
-    <PostsStack.Navigator>
+    <PostsStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <PostsStack.Screen 
         name="MyPostsScreen" 
         component={MyPostsScreen}
-        options={{ title: 'My Posts' }}
+        options={{ title: 'Bài đăng' }}
       />
       <PostsStack.Screen 
         name="CreatePost" 
@@ -99,6 +115,11 @@ function PostsStackScreen() {
         component={EditPostScreen}
         options={{ title: 'Edit Post' }}
       />
+      <PostsStack.Screen 
+        name="RentalPostDetail" 
+        component={RentalPostDetailScreen}
+        options={{ title: 'Chi tiết bài đăng' }}
+      />
     </PostsStack.Navigator>
   );
 }
@@ -106,11 +127,16 @@ function PostsStackScreen() {
 // Chat Stack Navigator
 function ChatStackScreen() {
   return (
-    <ChatStack.Navigator>
+    <ChatStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <ChatStack.Screen 
         name="ChatListScreen" 
         component={ChatListScreen}
-        options={{ title: 'Chat' }}
+        options={{ title: 'Tin nhắn' }}
       />
       <ChatStack.Screen 
         name="ChatDetail" 
@@ -124,11 +150,16 @@ function ChatStackScreen() {
 // Settings Stack Navigator
 function SettingsStackScreen() {
   return (
-    <SettingsStack.Navigator>
+    <SettingsStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <SettingsStack.Screen 
         name="SettingsScreen" 
         component={SettingsScreen}
-        options={{ title: 'Settings' }}
+        options={{ title: 'Cài đặt' }}
       />
       <SettingsStack.Screen 
         name="Profile" 
