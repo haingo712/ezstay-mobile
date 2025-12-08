@@ -16,6 +16,9 @@ import ChatDetailScreen from '../screens/ChatDetailScreen';
 import BoardingHouseDetailScreen from '../screens/BoardingHouseDetailScreen';
 import UserContractsScreen from '../screens/UserContractsScreen';
 import FaceRegistrationScreen from '../screens/FaceRegistrationScreen';
+import SendRentalRequestScreen from '../screens/SendRentalRequestScreen';
+import MyRentalRequestsScreen from '../screens/MyRentalRequestsScreen';
+import RegisterOwnerScreen from '../screens/RegisterOwnerScreen';
 
 const UserTab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
@@ -27,11 +30,16 @@ const SettingsStack = createNativeStackNavigator();
 // Home Stack Navigator
 function HomeStackScreen() {
   return (
-    <HomeStack.Navigator>
+    <HomeStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <HomeStack.Screen 
         name="HomeScreen" 
         component={HomeScreen}
-        options={{ title: 'Home' }}
+        options={{ title: 'Trang chủ' }}
       />
       <HomeStack.Screen 
         name="RentalPostDetail" 
@@ -43,6 +51,16 @@ function HomeStackScreen() {
         component={BoardingHouseDetailScreen}
         options={{ title: 'House Details' }}
       />
+      <HomeStack.Screen 
+        name="ChatDetail" 
+        component={ChatDetailScreen}
+        options={{ title: 'Chat' }}
+      />
+      <HomeStack.Screen 
+        name="SendRentalRequest" 
+        component={SendRentalRequestScreen}
+        options={{ title: 'Yêu cầu thuê trọ' }}
+      />
     </HomeStack.Navigator>
   );
 }
@@ -50,16 +68,31 @@ function HomeStackScreen() {
 // Favorites Stack Navigator
 function FavoritesStackScreen() {
   return (
-    <FavoritesStack.Navigator>
+    <FavoritesStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <FavoritesStack.Screen 
         name="FavoritesScreen" 
         component={FavoritesScreen}
-        options={{ title: 'Favorites' }}
+        options={{ title: 'Yêu thích' }}
       />
       <FavoritesStack.Screen 
         name="RentalPostDetail" 
         component={RentalPostDetailScreen}
         options={{ title: 'Post Details' }}
+      />
+      <FavoritesStack.Screen 
+        name="ChatDetail" 
+        component={ChatDetailScreen}
+        options={{ title: 'Chat' }}
+      />
+      <FavoritesStack.Screen 
+        name="SendRentalRequest" 
+        component={SendRentalRequestScreen}
+        options={{ title: 'Yêu cầu thuê trọ' }}
       />
     </FavoritesStack.Navigator>
   );
@@ -68,11 +101,16 @@ function FavoritesStackScreen() {
 // Chat Stack Navigator
 function ChatStackScreen() {
   return (
-    <ChatStack.Navigator>
+    <ChatStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <ChatStack.Screen 
         name="ChatListScreen" 
         component={ChatListScreen}
-        options={{ title: 'Chat' }}
+        options={{ title: 'Tin nhắn' }}
       />
       <ChatStack.Screen 
         name="ChatDetail" 
@@ -86,11 +124,21 @@ function ChatStackScreen() {
 // Contracts Stack Navigator (for User role)
 function ContractsStackScreen() {
   return (
-    <ContractsStack.Navigator>
+    <ContractsStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <ContractsStack.Screen 
         name="UserContractsScreen" 
         component={UserContractsScreen}
         options={{ title: 'Hợp đồng' }}
+      />
+      <ContractsStack.Screen 
+        name="MyRentalRequests" 
+        component={MyRentalRequestsScreen}
+        options={{ title: 'Yêu cầu thuê trọ' }}
       />
     </ContractsStack.Navigator>
   );
@@ -99,11 +147,16 @@ function ContractsStackScreen() {
 // Settings Stack Navigator
 function SettingsStackScreen() {
   return (
-    <SettingsStack.Navigator>
+    <SettingsStack.Navigator 
+      screenOptions={{ 
+        headerShown: true,
+        contentStyle: { backgroundColor: '#fff' }
+      }}
+    >
       <SettingsStack.Screen 
         name="SettingsScreen" 
         component={SettingsScreen}
-        options={{ title: 'Settings' }}
+        options={{ title: 'Cài đặt' }}
       />
       <SettingsStack.Screen 
         name="Profile" 
@@ -119,6 +172,11 @@ function SettingsStackScreen() {
         name="FaceRegistration" 
         component={FaceRegistrationScreen}
         options={{ title: 'Face Login' }}
+      />
+      <SettingsStack.Screen 
+        name="RegisterOwner" 
+        component={RegisterOwnerScreen}
+        options={{ title: 'Đăng ký Owner' }}
       />
     </SettingsStack.Navigator>
   );

@@ -109,9 +109,11 @@ class ChatService {
       
       const token = await this.getAuthToken();
       
-      // Backend expects FormData, not JSON
+      // Try with camelCase first (newer backend)
       const formData = new FormData();
-      formData.append('Content', content);
+      formData.append('content', content);
+      
+      console.log('📤 Sending FormData:', { content });
       
       const response = await axios.post(
         `${this.baseURL}/message/${chatRoomId}`,
@@ -125,10 +127,13 @@ class ChatService {
       );
       
       console.log('✅ Message sent successfully');
+      console.log('📦 Response:', response.data);
       
-      return response.data;
+      // Handle ApiResponse wrapper
+      return response.data?.data || response.data?.Data || response.data;
     } catch (error) {
       console.error('💥 Error sending message:', error.message);
+      console.error('💥 Error response:', error.response?.data);
       throw error;
     }
   }

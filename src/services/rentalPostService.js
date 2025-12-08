@@ -346,20 +346,24 @@ class RentalPostService {
       // Use FormData to send files
       const formData = new FormData();
       
-      // Backend expects RoomId as array
+      // Backend expects camelCase field names (changed from PascalCase)
+      formData.append('boardingHouseId', postData.boardingHouseId);
+      formData.append('title', postData.title);
+      formData.append('content', postData.content || postData.description);
+      
+      // Backend expects roomId as array, or isAllRooms=true if no rooms
       const roomIdArray = Array.isArray(postData.roomId) 
         ? postData.roomId 
-        : [postData.roomId];
+        : (postData.roomId ? [postData.roomId] : []);
       
-      // Add each RoomId separately (backend expects List<Guid>)
-      roomIdArray.forEach(id => {
-        formData.append('RoomId', id);
-      });
+      formData.append('isAllRooms', roomIdArray.length === 0 ? 'true' : 'false');
       
-      formData.append('BoardingHouseId', postData.boardingHouseId);
-      formData.append('Title', postData.title);
-      formData.append('Content', postData.content);
-      formData.append('ContactPhone', postData.contactPhone);
+      // Add each roomId separately (lowercase!)
+      if (roomIdArray.length > 0) {
+        roomIdArray.forEach(id => {
+          formData.append('roomId', id);
+        });
+      }
       
       // Add image files if provided
       if (postData.images && Array.isArray(postData.images) && postData.images.length > 0) {
@@ -374,7 +378,7 @@ class RentalPostService {
           
           console.log(`� Image ${index + 1}:`, { uri: uri.substring(0, 50) + '...', fileName, fileType });
           
-          formData.append('Images', {
+          formData.append('images', {
             uri: uri,
             name: fileName,
             type: fileType,
@@ -432,11 +436,8 @@ class RentalPostService {
           ...authHeader,
         },
         body: JSON.stringify({
-          Title: postData.title,
-          Content: postData.content,
-          ContactPhone: postData.contactPhone,
-          ImageUrls: postData.imageUrls,
-          IsActive: postData.isActive,
+          title: postData.title,
+          content: postData.content || postData.description,
         }),
       });
 
@@ -507,10 +508,20 @@ class RentalPostService {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const data = await response.json();
-      console.log(`✅ Fetched ${data.length} my posts`);
+      const responseData = await response.json();
+      console.log('📦 My posts response:', JSON.stringify(responseData, null, 2).substring(0, 500) + '...');
       
-      return data.map(post => this.normalizePost(post));
+      // Check if response is wrapped in ApiResponse
+      const posts = responseData.data || responseData.Data || responseData;
+      
+      if (!Array.isArray(posts)) {
+        console.warn('⚠️ Response is not an array:', responseData);
+        return [];
+      }
+      
+      console.log(`✅ Fetched ${posts.length} my posts`);
+      
+      return posts.map(post => this.normalizePost(post)).filter(p => p !== null);
     } catch (error) {
       console.error('💥 Error fetching my posts:', error);
       throw error;

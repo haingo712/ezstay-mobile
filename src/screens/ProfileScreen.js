@@ -54,21 +54,47 @@ export default function ProfileScreen({ navigation }) {
       try {
         console.log('🔄 Fetching profile data...');
         setLoading(true);
+        
+        // First, fetch account info to get email, phone, fullName, gender (SAME AS WEBSITE)
+        let accountInfo = null;
+        const userId = user?.userId || user?.id || user?.sub;
+        
+        if (userId) {
+          console.log('👤 Fetching account info for userId:', userId);
+          const accountResponse = await authService.getAccountInfo(userId);
+          console.log('📥 Account response:', accountResponse);
+          
+          if (accountResponse.success) {
+            accountInfo = accountResponse.data;
+            console.log('✅ Account info loaded:', {
+              fullName: accountInfo.FullName || accountInfo.fullName,
+              email: accountInfo.Email || accountInfo.email,
+              phone: accountInfo.Phone || accountInfo.phone,
+              gender: accountInfo.Gender || accountInfo.gender,
+            });
+          } else {
+            console.error('❌ Failed to load account info:', accountResponse.message);
+          }
+        } else {
+          console.warn('⚠️ No userId found in user object:', user);
+        }
+        
+        // Then try to load profile
         const profileData = await profileService.getProfile();
         
         if (profileData) {
           console.log('✅ Profile loaded from backend');
           
-          // Merge: Keep user context data (from registration) + add profile data
+          // Merge: Account info (from API) + Profile data + User context
           const mergedData = {
-            // From user context (registration) - these are read-only
-            fullName: user?.fullName || profileData.fullName || '',
-            phoneNumber: user?.phone || user?.phoneNumber || profileData.phone || '',
-            email: user?.email || profileData.email || '',
+            // Priority: Profile data > Account info > User context
+            fullName: profileData.fullName || accountInfo?.FullName || accountInfo?.fullName || user?.fullName || '',
+            phoneNumber: profileData.phone || accountInfo?.Phone || accountInfo?.phone || user?.phone || user?.phoneNumber || '',
+            email: profileData.email || accountInfo?.Email || accountInfo?.email || user?.email || '',
             
-            // From profile API - these are editable
-            dateOfBirth: profileData.dateOfBirth || '',
-            gender: profileData.gender !== undefined ? String(profileData.gender) : '',
+            // From profile API or Account info - these are editable
+            dateOfBirth: profileData.dateOfBirth || accountInfo?.DateOfBirth || accountInfo?.dateOfBirth || '',
+            gender: profileData.gender !== undefined ? String(profileData.gender) : (accountInfo?.Gender || accountInfo?.gender || ''),
             bio: profileData.bio || '',
             provinceId: profileData.provinceId || '',
             provinceName: profileData.provinceName || '',
@@ -90,14 +116,14 @@ export default function ProfileScreen({ navigation }) {
           // Update context with merged data
           await updateUser({ ...user, ...profileData });
         } else {
-          console.log('⚠️ No profile found - show user info from registration');
-          // Even without profile, show user info from registration
-          setFormData({
-            fullName: user?.fullName || '',
-            phoneNumber: user?.phone || user?.phoneNumber || '',
-            email: user?.email || '',
-            dateOfBirth: '',
-            gender: '',
+          console.log('⚠️ No profile found - showing account info from Account API');
+          // Profile not found (404) - Show account info that we already fetched
+          const initialData = {
+            fullName: accountInfo?.FullName || accountInfo?.fullName || user?.fullName || '',
+            phoneNumber: accountInfo?.Phone || accountInfo?.phone || user?.phone || user?.phoneNumber || '',
+            email: accountInfo?.Email || accountInfo?.email || user?.email || '',
+            gender: accountInfo?.Gender !== undefined ? String(accountInfo?.Gender) : (accountInfo?.gender !== undefined ? String(accountInfo?.gender) : ''),
+            dateOfBirth: accountInfo?.DateOfBirth || accountInfo?.dateOfBirth || user?.dateOfBirth || '',
             bio: '',
             provinceId: '',
             provinceName: '',
@@ -109,39 +135,95 @@ export default function ProfileScreen({ navigation }) {
             citizenIdIssuedDate: '',
             citizenIdIssuedPlace: '',
             notes: '',
-            avatarUrl: '',
+            avatarUrl: accountInfo?.Avatar || accountInfo?.avatar || user?.avatarUrl || '',
             frontImageUrl: '',
             backImageUrl: '',
-          });
+          };
+          
+          console.log('📋 Initial profile data from Account API:', initialData);
+          setFormData(initialData);
+          
+          // Update context with account info
+          if (accountInfo) {
+            await updateUser({ 
+              ...user, 
+              fullName: accountInfo.FullName || accountInfo.fullName,
+              email: accountInfo.Email || accountInfo.email,
+              phone: accountInfo.Phone || accountInfo.phone,
+              gender: accountInfo.Gender || accountInfo.gender,
+            });
+          }
         }
       } catch (error) {
         console.error('❌ Error fetching profile:', error);
-        // If 404 or any error, show user info from registration
+        
+        // 404 is NOT an error - it means profile hasn't been created yet
         if (error.response?.status === 404 || !error.response) {
-          console.log('📝 Profile not created yet, using registration data');
-          setFormData({
-            fullName: user?.fullName || '',
-            phoneNumber: user?.phone || user?.phoneNumber || '',
-            email: user?.email || '',
-            dateOfBirth: '',
-            gender: '',
-            bio: '',
-            provinceId: '',
-            provinceName: '',
-            wardId: '',
-            wardName: '',
-            address: '',
-            temporaryResidence: '',
-            citizenIdNumber: '',
-            citizenIdIssuedDate: '',
-            citizenIdIssuedPlace: '',
-            notes: '',
-            avatarUrl: '',
-            frontImageUrl: '',
-            backImageUrl: '',
-          });
+          console.log('📝 Profile not created yet (404), using account info from Account API');
+          // Use account info that we already fetched above
+          if (accountInfo) {
+            const initialData = {
+              fullName: accountInfo.FullName || accountInfo.fullName || user?.fullName || '',
+              phoneNumber: accountInfo.Phone || accountInfo.phone || user?.phone || user?.phoneNumber || '',
+              email: accountInfo.Email || accountInfo.email || user?.email || '',
+              gender: accountInfo.Gender !== undefined ? String(accountInfo.Gender) : (accountInfo.gender !== undefined ? String(accountInfo.gender) : ''),
+              dateOfBirth: accountInfo.DateOfBirth || accountInfo.dateOfBirth || user?.dateOfBirth || '',
+              bio: '',
+              provinceId: '',
+              provinceName: '',
+              wardId: '',
+              wardName: '',
+              address: '',
+              temporaryResidence: '',
+              citizenIdNumber: '',
+              citizenIdIssuedDate: '',
+              citizenIdIssuedPlace: '',
+              notes: '',
+              avatarUrl: accountInfo.Avatar || accountInfo.avatar || user?.avatarUrl || '',
+              frontImageUrl: '',
+              backImageUrl: '',
+            };
+            
+            console.log('📋 Account info from Account API (404 handler):', initialData);
+            setFormData(initialData);
+            
+            // Update context with account info
+            await updateUser({ 
+              ...user, 
+              fullName: accountInfo.FullName || accountInfo.fullName,
+              email: accountInfo.Email || accountInfo.email,
+              phone: accountInfo.Phone || accountInfo.phone,
+              gender: accountInfo.Gender || accountInfo.gender,
+            });
+          } else {
+            // No account info available, use fallback
+            console.warn('⚠️ No account info available, using user context');
+            setFormData({
+              fullName: user?.fullName || '',
+              phoneNumber: user?.phone || user?.phoneNumber || '',
+              email: user?.email || '',
+              dateOfBirth: '',
+              gender: '',
+              bio: '',
+              provinceId: '',
+              provinceName: '',
+              wardId: '',
+              wardName: '',
+              address: '',
+              temporaryResidence: '',
+              citizenIdNumber: '',
+              citizenIdIssuedDate: '',
+              citizenIdIssuedPlace: '',
+              notes: '',
+              avatarUrl: '',
+              frontImageUrl: '',
+              backImageUrl: '',
+            });
+          }
         } else {
-          Alert.alert('Error', 'Failed to load profile data');
+          // Only show error for non-404 errors
+          console.error('❌ Unexpected error (not 404):', error.response?.status, error.message);
+          Alert.alert('Lỗi', 'Không thể tải dữ liệu profile. Vui lòng thử lại sau.');
         }
       } finally {
         setLoading(false);
@@ -154,33 +236,9 @@ export default function ProfileScreen({ navigation }) {
     }
   }, []); // Only run once on mount
 
-  // Load user data only once on mount, not when user changes
-  useEffect(() => {
-    if (user && !isEditing) {
-      console.log('Loading user data into formData');
-      setFormData({
-        fullName: user.fullName || '',
-        dateOfBirth: user.dateOfBirth || '',
-        phoneNumber: user.phoneNumber || user.phone || '',
-        email: user.email || '',
-        gender: user.gender !== undefined ? String(user.gender) : '',
-        bio: user.bio || '',
-        provinceId: user.provinceId || '',
-        provinceName: user.provinceName || '',
-        wardId: user.wardId || '',
-        wardName: user.wardName || '',
-        address: user.address || '',
-        temporaryResidence: user.temporaryResidence || '',
-        citizenIdNumber: user.citizenIdNumber || '',
-        citizenIdIssuedDate: user.citizenIdIssuedDate || '',
-        citizenIdIssuedPlace: user.citizenIdIssuedPlace || '',
-        notes: user.notes || '',
-        avatarUrl: user.avatarUrl || '',
-        frontImageUrl: user.frontImageUrl || '',
-        backImageUrl: user.backImageUrl || '',
-      });
-    }
-  }, [user, isEditing]); // Added isEditing to dependencies
+  // REMOVED: This useEffect was conflicting with fetchProfile above
+  // The fetchProfile already sets formData correctly from Account API + Profile API
+  // No need to reload from user context which may have stale data
 
   const pickImage = async (imageType) => {
     try {

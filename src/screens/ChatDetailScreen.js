@@ -86,34 +86,52 @@ export default function ChatDetailScreen({ route, navigation }) {
   const handleSend = async () => {
     if (!inputText.trim()) return;
 
+    const messageContent = inputText.trim();
+    const tempId = `temp-${Date.now()}`;
+    
+    // Optimistic update - add message immediately
+    const optimisticMessage = {
+      id: tempId,
+      senderId: user?.userId,
+      senderName: user?.fullName,
+      content: messageContent,
+      timestamp: new Date().toISOString(),
+      isRead: false,
+    };
+
+    setMessages(prev => [...prev, optimisticMessage]);
+    setInputText('');
+    
+    // Scroll to bottom immediately
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 50);
+
     try {
       setSending(true);
       console.log(`📤 Sending message to chat ${chatId}...`);
 
       // Send via API
-      const sentMessage = await chatService.sendMessage(chatId, inputText.trim());
+      const sentMessage = await chatService.sendMessage(chatId, messageContent);
       console.log('✅ Message sent:', sentMessage);
 
-      // Add to local state (or reload messages)
-      const newMessage = {
-        id: sentMessage.id || Date.now(),
-        senderId: user?.userId,
-        senderName: user?.fullName,
-        content: inputText.trim(),
-        timestamp: new Date().toISOString(),
-        isRead: false,
-      };
-
-      setMessages([...messages, newMessage]);
-      setInputText('');
-
-      // Scroll to bottom
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+      // Update with real message ID from backend
+      setMessages(prev => prev.map(msg => 
+        msg.id === tempId ? {
+          ...msg,
+          id: sentMessage.id || sentMessage.Id || tempId,
+        } : msg
+      ));
     } catch (error) {
       console.error('💥 Error sending message:', error);
-      Alert.alert('Error', 'Failed to send message. Please try again.');
+      
+      // Remove optimistic message on error
+      setMessages(prev => prev.filter(msg => msg.id !== tempId));
+      
+      // Restore input text
+      setInputText(messageContent);
+      
+      Alert.alert('Lỗi', 'Không thể gửi tin nhắn. Vui lòng thử lại.');
     } finally {
       setSending(false);
     }
@@ -225,7 +243,7 @@ export default function ChatDetailScreen({ route, navigation }) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <FlatList
@@ -235,6 +253,7 @@ export default function ChatDetailScreen({ route, navigation }) {
         keyExtractor={(item) => item.id.toString()}
         contentContainerStyle={styles.messagesList}
         onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+        onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Ionicons name="chatbubbles-outline" size={64} color="#d1d5db" />

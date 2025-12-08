@@ -100,20 +100,37 @@ class FavoriteService {
   }
 
   /**
-   * Check if post is favorited
-   * Since backend doesn't have check endpoint, we get all favorites and check
+   * Check if post is favorited and return favorite object if exists
+   * Returns { isFavorite: boolean, favoriteId: string|null }
    */
-  async isFavorite(postId) {
+  async checkFavorite(postId) {
     try {
       const favorites = await this.getMyFavorites();
-      const isFav = favorites.some(fav => 
+      const favorite = favorites.find(fav => 
         (fav.postId || fav.PostId) === postId
       );
-      return isFav;
+      
+      if (favorite) {
+        return {
+          isFavorite: true,
+          favoriteId: favorite.id || favorite.Id
+        };
+      }
+      
+      return { isFavorite: false, favoriteId: null };
     } catch (error) {
       console.error('💥 Error checking favorite:', error);
-      return false;
+      return { isFavorite: false, favoriteId: null };
     }
+  }
+
+  /**
+   * Check if post is favorited (simple boolean)
+   * Legacy method for backward compatibility
+   */
+  async isFavorite(postId) {
+    const result = await this.checkFavorite(postId);
+    return result.isFavorite;
   }
 }
 

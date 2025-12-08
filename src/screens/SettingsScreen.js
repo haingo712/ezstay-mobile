@@ -10,12 +10,42 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
+import authService from '../services/authService';
 
 export default function SettingsScreen({ navigation }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const [darkMode, setDarkMode] = useState(false);
   const [notifications, setNotifications] = useState(true);
-  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Debug: Log user data
+  React.useEffect(() => {
+    console.log('🔍 [SettingsScreen] User data:', JSON.stringify(user, null, 2));
+    console.log('🔍 [SettingsScreen] User fullName:', user?.fullName);
+    console.log('🔍 [SettingsScreen] User email:', user?.email);
+    console.log('🔍 [SettingsScreen] User phone:', user?.phone);
+  }, [user]);
+
+  // Refresh user data from backend on mount
+  React.useEffect(() => {
+    refreshUserData();
+  }, []);
+
+  const refreshUserData = async () => {
+    try {
+      setRefreshing(true);
+      const freshUserInfo = await authService.getUserInfo();
+      
+      if (freshUserInfo) {
+        console.log('🔄 [SettingsScreen] Refreshed user info:', freshUserInfo);
+        await updateUser(freshUserInfo);
+      }
+    } catch (error) {
+      console.error('❌ [SettingsScreen] Error refreshing user:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -73,12 +103,16 @@ export default function SettingsScreen({ navigation }) {
       <View style={styles.header}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>
-            {user?.fullName?.charAt(0).toUpperCase() || 'U'}
+            {(user?.fullName || user?.FullName)?.charAt(0).toUpperCase() || 'U'}
           </Text>
         </View>
         <View style={styles.userInfo}>
-          <Text style={styles.userName}>{user?.fullName || 'User'}</Text>
-          <Text style={styles.userEmail}>{user?.email || 'user@example.com'}</Text>
+          <Text style={styles.userName}>
+            {user?.fullName || user?.FullName || 'User'}
+          </Text>
+          <Text style={styles.userEmail}>
+            {user?.email || user?.Email || 'user@example.com'}
+          </Text>
         </View>
         <TouchableOpacity 
           style={styles.editProfileButton}
@@ -97,6 +131,31 @@ export default function SettingsScreen({ navigation }) {
           'View and edit your profile',
           () => navigation.navigate('Profile')
         )}
+        
+        {/* Register as Owner - Only for User role */}
+        {(user?.role === 1 || user?.Role === 1 || user?.role === 'User') && (
+          <View style={styles.registerOwnerContainer}>
+            {renderSettingItem(
+              'business-outline',
+              'Register as Owner',
+              'Become a property owner and start earning',
+              () => navigation.navigate('RegisterOwner')
+            )}
+          </View>
+        )}
+        
+        {/* Yêu cầu thuê trọ - Only for User role (tenants) */}
+        {(user?.role === 1 || user?.Role === 1 || user?.role === 'User') && (
+          renderSettingItem(
+            'document-text-outline',
+            'Yêu cầu thuê trọ',
+            'Xem danh sách yêu cầu thuê trọ của bạn',
+            () => navigation.navigate('ContractsTab', { 
+              screen: 'MyRentalRequests' 
+            })
+          )
+        )}
+        
         {renderSettingItem(
           'lock-closed-outline',
           'Change Password',
@@ -108,12 +167,6 @@ export default function SettingsScreen({ navigation }) {
           'Face Login',
           'Register or manage face authentication',
           () => navigation.navigate('FaceRegistration')
-        )}
-        {renderSettingItem(
-          'shield-checkmark-outline',
-          'Security and Privacy',
-          'Manage security settings',
-          () => Alert.alert('Notice', 'Feature under development')
         )}
       </View>
 
@@ -134,13 +187,6 @@ export default function SettingsScreen({ navigation }) {
           notifications,
           setNotifications
         )}
-        {renderToggleItem(
-          'mail-outline',
-          'Email Notifications',
-          'Receive email notifications',
-          emailNotifications,
-          setEmailNotifications
-        )}
         {renderSettingItem(
           'language-outline',
           'Language',
@@ -153,28 +199,10 @@ export default function SettingsScreen({ navigation }) {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Support</Text>
         {renderSettingItem(
-          'help-circle-outline',
-          'Help Center',
-          'FAQs and guides',
-          () => Alert.alert('Notice', 'Feature under development')
-        )}
-        {renderSettingItem(
           'chatbubble-ellipses-outline',
           'Contact Support',
           'Send feedback or report issues',
           () => Alert.alert('Notice', 'Feature under development')
-        )}
-        {renderSettingItem(
-          'document-text-outline',
-          'Terms of Service',
-          'View terms and policies',
-          () => Alert.alert('Notice', 'Feature under development')
-        )}
-        {renderSettingItem(
-          'information-circle-outline',
-          'About',
-          'Version 1.0.0',
-          () => Alert.alert('EZStay', 'Version 1.0.0\n© 2025 EZStay Team')
         )}
       </View>
 
@@ -307,5 +335,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#ef4444',
     fontWeight: '600',
+  },
+  registerOwnerContainer: {
+    backgroundColor: '#eff6ff',
+    borderRadius: 8,
+    marginHorizontal: 12,
+    marginVertical: 4,
+    overflow: 'hidden',
   },
 });

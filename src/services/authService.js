@@ -173,9 +173,9 @@ class AuthService {
 
       const { API_BASE_URL } = require('../config/constants');
       
-      // Try AccountAPI to get additional profile info (but it doesn't have role!)
+      // Try Profile API to get additional profile info (but it doesn't have role!)
       try {
-        const response = await fetch(`${API_BASE_URL}/api/Profile/Profile`, {
+        const response = await fetch(`${API_BASE_URL}/api/Profile/profile`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -185,21 +185,29 @@ class AuthService {
 
         if (response.ok) {
           const data = await response.json();
-          console.log('👤 User profile fetched from AccountAPI:', data);
+          console.log('👤 User profile fetched from Profile API:', data);
 
-          // Combine profile data with role from JWT
+          // Normalize backend response to match mobile app format (same as profileService)
           const userInfo = {
-            userId: data.userId || data.UserId || userIdFromJWT,
-            fullName: data.fullName || data.FullName,
-            email: data.email || data.Email,
-            phoneNumber: data.phoneNumber || data.PhoneNumber || data.phone || data.Phone,
-            address: data.address || data.Address,
+            userId: data.UserId || data.userId || userIdFromJWT,
+            fullName: data.FullName || data.fullName || '',
+            email: data.Email || data.email || '',
+            phone: data.Phone || data.phone || '',
+            phoneNumber: data.Phone || data.phone || '',
+            gender: data.Gender || data.gender,
+            bio: data.Bio || data.bio || '',
+            dateOfBirth: data.DateOfBirth || data.dateOfBirth,
+            avatar: data.Avatar || data.avatar || '',
+            avatarUrl: data.Avatar || data.avatar || '',
+            address: data.DetailAddress || data.detailAddress || data.Address || data.address || '',
             role: (roleFromJWT || '').trim(), // ✅ Use role from JWT, NOT from profile API
-            avatarUrl: data.avatarUrl || data.AvatarUrl || data.avatar || data.Avatar,
           };
 
           console.log('👤 Final userInfo (with role from JWT):', userInfo);
           console.log('👤 Final role value:', userInfo.role);
+          console.log('👤 User fullName:', userInfo.fullName);
+          console.log('👤 User email:', userInfo.email);
+          console.log('👤 User phone:', userInfo.phone);
 
           await AsyncStorage.setItem('userInfo', JSON.stringify(userInfo));
           // Only store if values exist (avoid storing undefined)
@@ -209,7 +217,7 @@ class AuthService {
           return userInfo;
         }
       } catch (profileError) {
-        console.log('⚠️ Failed to fetch profile from AccountAPI:', profileError.message);
+        console.log('⚠️ Failed to fetch profile from Profile API:', profileError.message);
       }
       
       // Fallback: Use JWT data only
@@ -388,6 +396,44 @@ class AuthService {
       console.log('User info cached successfully');
     } catch (error) {
       console.error('Error caching user info:', error);
+    }
+  }
+
+  /**
+   * Get account info by userId
+   * This fetches full account details including FullName, Email, Phone, Gender
+   * @param {string} userId - User ID
+   * @returns {Promise<Object>} - { success, data, message }
+   */
+  async getAccountInfo(userId) {
+    try {
+      const token = await this.getToken();
+      if (!token) {
+        return { success: false, message: 'No authentication token found' };
+      }
+
+      const { API_BASE_URL } = require('../config/constants');
+      console.log('👤 Fetching account info for userId:', userId);
+      
+      const response = await fetch(`${API_BASE_URL}/api/Accounts/${userId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+      console.log('📥 Account info response:', data);
+
+      if (response.ok) {
+        return { success: true, data: data };
+      } else {
+        return { success: false, message: data.message || 'Failed to fetch account info' };
+      }
+    } catch (error) {
+      console.error('💥 Get account info error:', error);
+      return { success: false, message: 'Network error. Please try again.' };
     }
   }
 }
