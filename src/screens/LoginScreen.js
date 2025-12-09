@@ -14,10 +14,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { API_BASE_URL } from '../config/constants';
 import FaceLoginModal from '../components/auth/FaceLoginModal';
 
 export default function LoginScreen({ navigation }) {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,12 +29,12 @@ export default function LoginScreen({ navigation }) {
   const handleLogin = async () => {
     // Validation
     if (!email.trim()) {
-      Alert.alert('Error', 'Please enter your email or phone number');
+      Alert.alert(t('common.error'), t('auth.emailRequired'));
       return;
     }
 
     if (!password.trim()) {
-      Alert.alert('Error', 'Please enter your password');
+      Alert.alert(t('common.error'), t('auth.passwordRequired'));
       return;
     }
 
@@ -50,11 +52,11 @@ export default function LoginScreen({ navigation }) {
         // No need to show success alert
       } else {
         console.log('❌ [LoginScreen] Login failed:', result.message);
-        Alert.alert('Login Failed', result.message || 'Invalid credentials');
+        Alert.alert(t('auth.loginFailed'), result.message || t('auth.invalidCredentials'));
       }
     } catch (error) {
       console.error('💥 [LoginScreen] Login error:', error);
-      Alert.alert('Error', 'An unexpected error occurred. Please try again.');
+      Alert.alert(t('common.error'), t('auth.unexpectedError'));
     } finally {
       setLoading(false);
     }
@@ -72,7 +74,7 @@ export default function LoginScreen({ navigation }) {
       }
     } else if (result.token) {
       // Fallback: store token manually
-      Alert.alert('Thành công', 'Đăng nhập thành công!');
+      Alert.alert(t('common.success'), t('auth.loginSuccess'));
     }
   };
 
@@ -88,20 +90,20 @@ export default function LoginScreen({ navigation }) {
         {/* Logo */}
         <View style={styles.logoContainer}>
           <Text style={styles.logoText}>🏠 EZStay</Text>
-          <Text style={styles.subtitle}>Find Your Perfect Room</Text>
+          <Text style={styles.subtitle}>{t('auth.findPerfectRoom')}</Text>
         </View>
 
         {/* Login Form */}
         <View style={styles.formContainer}>
-          <Text style={styles.title}>Welcome Back!</Text>
-          <Text style={styles.description}>Sign in to continue</Text>
+          <Text style={styles.title}>{t('auth.welcomeBack')}</Text>
+          <Text style={styles.description}>{t('auth.signInToContinue')}</Text>
 
           {/* Email/Phone Input */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Email or Phone</Text>
+            <Text style={styles.label}>{t('auth.emailOrPhone')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your email or phone"
+              placeholder={t('auth.enterEmailOrPhone')}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -112,10 +114,10 @@ export default function LoginScreen({ navigation }) {
 
           {/* Password Input */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t('auth.password')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your password"
+              placeholder={t('auth.enterPassword')}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -129,7 +131,7 @@ export default function LoginScreen({ navigation }) {
             onPress={() => navigation.navigate('ForgotPassword')}
             disabled={loading}
           >
-            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+            <Text style={styles.forgotPasswordText}>{t('auth.forgotPassword')}</Text>
           </TouchableOpacity>
 
           {/* Login Button */}
@@ -141,14 +143,14 @@ export default function LoginScreen({ navigation }) {
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.loginButtonText}>Đăng nhập</Text>
+              <Text style={styles.loginButtonText}>{t('auth.login')}</Text>
             )}
           </TouchableOpacity>
 
           {/* Divider */}
           <View style={styles.dividerContainer}>
             <View style={styles.divider} />
-            <Text style={styles.dividerText}>hoặc</Text>
+            <Text style={styles.dividerText}>{t('auth.or')}</Text>
             <View style={styles.divider} />
           </View>
 
@@ -159,17 +161,17 @@ export default function LoginScreen({ navigation }) {
             disabled={loading}
           >
             <Ionicons name="scan" size={24} color="#FFF" />
-            <Text style={styles.faceLoginButtonText}>Đăng nhập bằng khuôn mặt</Text>
+            <Text style={styles.faceLoginButtonText}>{t('auth.faceLogin')}</Text>
           </TouchableOpacity>
 
           {/* Register Link */}
           <View style={styles.registerContainer}>
-            <Text style={styles.registerText}>Chưa có tài khoản? </Text>
+            <Text style={styles.registerText}>{t('auth.dontHaveAccount')} </Text>
             <TouchableOpacity
               onPress={() => navigation.navigate('Register')}
               disabled={loading}
             >
-              <Text style={styles.registerLink}>Đăng ký</Text>
+              <Text style={styles.registerLink}>{t('auth.register')}</Text>
             </TouchableOpacity>
           </View>
         </View>

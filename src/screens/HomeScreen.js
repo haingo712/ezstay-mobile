@@ -14,12 +14,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import rentalPostService from '../services/rentalPostService';
 
 const { width } = Dimensions.get('window');
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -170,7 +172,7 @@ export default function HomeScreen({ navigation }) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#2563eb" />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <Text style={styles.loadingText}>{t('common.loading')}</Text>
       </View>
     );
   }
@@ -185,9 +187,9 @@ export default function HomeScreen({ navigation }) {
       {/* Hero Section */}
       <View style={styles.hero}>
         <View style={styles.heroContent}>
-          <Text style={styles.greeting}>Welcome back!</Text>
+          <Text style={styles.greeting}>{t('home.welcomeBack')}</Text>
           <Text style={styles.userName}>{user?.fullName || 'User'}</Text>
-          <Text style={styles.subtitle}>Find your perfect room today</Text>
+          <Text style={styles.subtitle}>{t('home.findRoom')}</Text>
         </View>
       </View>
 
@@ -197,7 +199,7 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="search-outline" size={20} color="#9ca3af" style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by name or address..."
+            placeholder={t('home.searchPlaceholder')}
             value={searchQuery}
             onChangeText={setSearchQuery}
             onSubmitEditing={handleSearch}
@@ -217,10 +219,10 @@ export default function HomeScreen({ navigation }) {
       {(searchQuery || Object.values(filters).some(f => f)) && (
         <View style={styles.filterInfo}>
           <Text style={styles.filterInfoText}>
-            {filteredPosts.length} result{filteredPosts.length !== 1 ? 's' : ''} found
+            {filteredPosts.length} {filteredPosts.length === 1 ? t('home.result') : t('home.results')} {t('home.resultsFound')}
           </Text>
           <TouchableOpacity onPress={clearFilters}>
-            <Text style={styles.clearFiltersText}>Clear All</Text>
+            <Text style={styles.clearFiltersText}>{t('home.clearAll')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -229,17 +231,17 @@ export default function HomeScreen({ navigation }) {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>
-            {searchQuery || Object.values(filters).some(f => f) ? '🔍 Search Results' : '📋 Latest Listings'}
+            {searchQuery || Object.values(filters).some(f => f) ? `🔍 ${t('home.searchResults')}` : `📋 ${t('home.latestListings')}`}
           </Text>
-          <Text style={styles.postCount}>{filteredPosts.length} posts</Text>
+          <Text style={styles.postCount}>{filteredPosts.length} {t('home.posts')}</Text>
         </View>
         {filteredPosts.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="search-outline" size={60} color="#d1d5db" />
             <Text style={styles.emptyText}>
               {searchQuery || Object.values(filters).some(f => f) 
-                ? 'No posts match your search'
-                : 'No listings available'}
+                ? t('home.noPostsMatch')
+                : t('home.noListings')}
             </Text>
           </View>
         ) : (
@@ -251,52 +253,6 @@ export default function HomeScreen({ navigation }) {
             ))}
           </View>
         )}
-      </View>
-
-      {/* Quick Actions */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <View style={styles.actionsGrid}>
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => setShowFilterModal(true)}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#dbeafe' }]}>
-              <Ionicons name="filter" size={24} color="#2563eb" />
-            </View>
-            <Text style={styles.actionText}>Filter</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate('ChatTab')}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#dcfce7' }]}>
-              <Ionicons name="chatbubbles" size={24} color="#16a34a" />
-            </View>
-            <Text style={styles.actionText}>Messages</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate('FavoritesTab')}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#fef3c7' }]}>
-              <Ionicons name="heart" size={24} color="#eab308" />
-            </View>
-            <Text style={styles.actionText}>Favorites</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate('ProfileTab')}
-          >
-            <View style={[styles.actionIcon, { backgroundColor: '#fce7f3' }]}>
-              <Ionicons name="person" size={24} color="#db2777" />
-            </View>
-            <Text style={styles.actionText}>Profile</Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       {/* Spacer */}
@@ -312,7 +268,7 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Filter Posts</Text>
+              <Text style={styles.modalTitle}>{t('home.filterPosts')}</Text>
               <TouchableOpacity onPress={() => setShowFilterModal(false)}>
                 <Ionicons name="close" size={24} color="#666" />
               </TouchableOpacity>
@@ -321,11 +277,11 @@ export default function HomeScreen({ navigation }) {
             <ScrollView style={styles.modalBody}>
               {/* Price Range */}
               <View style={styles.filterGroup}>
-                <Text style={styles.filterLabel}>Price Range (VND)</Text>
+                <Text style={styles.filterLabel}>{t('home.priceRange')} (VND)</Text>
                 <View style={styles.rangeInputs}>
                   <TextInput
                     style={styles.rangeInput}
-                    placeholder="Min"
+                    placeholder={t('home.min')}
                     keyboardType="numeric"
                     value={filters.minPrice}
                     onChangeText={(text) => setFilters(prev => ({ ...prev, minPrice: text }))}
@@ -333,7 +289,7 @@ export default function HomeScreen({ navigation }) {
                   <Text style={styles.rangeSeparator}>—</Text>
                   <TextInput
                     style={styles.rangeInput}
-                    placeholder="Max"
+                    placeholder={t('home.max')}
                     keyboardType="numeric"
                     value={filters.maxPrice}
                     onChangeText={(text) => setFilters(prev => ({ ...prev, maxPrice: text }))}
@@ -343,11 +299,11 @@ export default function HomeScreen({ navigation }) {
 
               {/* Area Range */}
               <View style={styles.filterGroup}>
-                <Text style={styles.filterLabel}>Area (m²)</Text>
+                <Text style={styles.filterLabel}>{t('home.area')} (m²)</Text>
                 <View style={styles.rangeInputs}>
                   <TextInput
                     style={styles.rangeInput}
-                    placeholder="Min"
+                    placeholder={t('home.min')}
                     keyboardType="numeric"
                     value={filters.minArea}
                     onChangeText={(text) => setFilters(prev => ({ ...prev, minArea: text }))}
@@ -355,7 +311,7 @@ export default function HomeScreen({ navigation }) {
                   <Text style={styles.rangeSeparator}>—</Text>
                   <TextInput
                     style={styles.rangeInput}
-                    placeholder="Max"
+                    placeholder={t('home.max')}
                     keyboardType="numeric"
                     value={filters.maxArea}
                     onChangeText={(text) => setFilters(prev => ({ ...prev, maxArea: text }))}
@@ -365,10 +321,10 @@ export default function HomeScreen({ navigation }) {
 
               {/* Location */}
               <View style={styles.filterGroup}>
-                <Text style={styles.filterLabel}>Location</Text>
+                <Text style={styles.filterLabel}>{t('home.location')}</Text>
                 <TextInput
                   style={styles.filterInput}
-                  placeholder="Enter location (city, district...)"
+                  placeholder={t('home.enterLocation')}
                   value={filters.location}
                   onChangeText={(text) => setFilters(prev => ({ ...prev, location: text }))}
                 />
@@ -380,13 +336,13 @@ export default function HomeScreen({ navigation }) {
                 style={[styles.modalButton, styles.clearButton]}
                 onPress={clearFilters}
               >
-                <Text style={styles.clearButtonText}>Clear All</Text>
+                <Text style={styles.clearButtonText}>{t('home.clearAll')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalButton, styles.applyButton]}
                 onPress={() => setShowFilterModal(false)}
               >
-                <Text style={styles.applyButtonText}>Apply Filters</Text>
+                <Text style={styles.applyButtonText}>{t('home.applyFilters')}</Text>
               </TouchableOpacity>
             </View>
           </View>

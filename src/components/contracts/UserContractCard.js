@@ -1,12 +1,14 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 /**
  * UserContractCard - Contract card for User (Tenant) role
  * Simplified version with only View and Sign actions
  */
 export default function UserContractCard({ contract, onView, onSign }) {
+  const { t } = useLanguage();
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
@@ -38,15 +40,15 @@ export default function UserContractCard({ contract, onView, onSign }) {
   const getStatusText = (status) => {
     switch (status) {
       case 0:
-        return 'Chờ xác nhận';
+        return t('contracts.status.pending');
       case 1:
-        return 'Đang hiệu lực';
+        return t('contracts.status.active');
       case 2:
-        return 'Đã hết hạn';
+        return t('contracts.status.expired');
       case 3:
-        return 'Đã hủy';
+        return t('contracts.status.cancelled');
       default:
-        return 'Không rõ';
+        return t('contracts.status.unknown');
     }
   };
 
@@ -62,7 +64,7 @@ export default function UserContractCard({ contract, onView, onSign }) {
   
   // Room/House info
   const roomName = contract.roomDetails?.roomName || contract.RoomDetails?.RoomName || 
-                   `Phòng ${contract.roomId || contract.RoomId || 'N/A'}`;
+                   `${t('contracts.detail.roomInfo')} ${contract.roomId || contract.RoomId || 'N/A'}`;
   const houseName = contract.houseDetails?.houseName || contract.HouseDetails?.HouseName ||
                     contract.boardingHouseName || contract.BoardingHouseName || '';
 
@@ -97,20 +99,20 @@ export default function UserContractCard({ contract, onView, onSign }) {
         {/* Deposit */}
         <View style={styles.detailRow}>
           <Ionicons name="wallet-outline" size={16} color="#FF9500" />
-          <Text style={styles.detailLabel}>Tiền cọc:</Text>
+          <Text style={styles.detailLabel}>{t('contracts.deposit')}:</Text>
           <Text style={styles.priceText}>{formatPrice(deposit)}</Text>
         </View>
 
         {/* Monthly Rent */}
         <View style={styles.detailRow}>
           <Ionicons name="cash-outline" size={16} color="#34C759" />
-          <Text style={styles.detailLabel}>Tiền thuê:</Text>
-          <Text style={styles.priceText}>{formatPrice(roomPrice)}/tháng</Text>
+          <Text style={styles.detailLabel}>{t('contracts.monthlyRent')}:</Text>
+          <Text style={styles.priceText}>{formatPrice(roomPrice)}/{t('common.month')}</Text>
         </View>
 
         {/* Signature Status */}
         <View style={styles.signatureContainer}>
-          <Text style={styles.signatureTitle}>Trạng thái ký:</Text>
+          <Text style={styles.signatureTitle}>{t('contracts.signatureStatus.title')}:</Text>
           <View style={styles.signatureStatus}>
             <View style={styles.signatureItem}>
               <Ionicons
@@ -121,7 +123,7 @@ export default function UserContractCard({ contract, onView, onSign }) {
               <Text style={[
                 styles.signatureLabel,
                 hasOwnerSignature && styles.signatureComplete
-              ]}>Chủ nhà</Text>
+              ]}>{t('contracts.signatureStatus.ownerSigned')}</Text>
             </View>
 
             <View style={styles.signatureItem}>
@@ -133,7 +135,7 @@ export default function UserContractCard({ contract, onView, onSign }) {
               <Text style={[
                 styles.signatureLabel,
                 hasTenantSignature && styles.signatureComplete
-              ]}>Bạn</Text>
+              ]}>{t('contracts.signatureStatus.tenantSigned')}</Text>
             </View>
           </View>
         </View>
@@ -146,7 +148,7 @@ export default function UserContractCard({ contract, onView, onSign }) {
           onPress={() => onView(contract)}
         >
           <Ionicons name="eye-outline" size={18} color="#007AFF" />
-          <Text style={styles.viewButtonText}>Xem chi tiết</Text>
+          <Text style={styles.viewButtonText}>{t('contracts.viewDetail')}</Text>
         </TouchableOpacity>
 
         {canSign && (
@@ -155,14 +157,14 @@ export default function UserContractCard({ contract, onView, onSign }) {
             onPress={() => onSign(contract)}
           >
             <Ionicons name="create-outline" size={18} color="#FFF" />
-            <Text style={styles.signButtonText}>Ký hợp đồng</Text>
+            <Text style={styles.signButtonText}>{t('contracts.signContract')}</Text>
           </TouchableOpacity>
         )}
 
         {hasTenantSignature && (
           <View style={styles.signedBadge}>
             <Ionicons name="checkmark-circle" size={18} color="#34C759" />
-            <Text style={styles.signedText}>Đã ký</Text>
+            <Text style={styles.signedText}>{t('contracts.signatureStatus.tenantSigned')}</Text>
           </View>
         )}
       </View>

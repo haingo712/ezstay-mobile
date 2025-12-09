@@ -15,6 +15,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Device from 'expo-device';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import faceLoginService from '../services/faceLoginService';
 import Toast from '../components/Toast';
 
@@ -26,6 +27,7 @@ const { width } = Dimensions.get('window');
  */
 export default function FaceRegistrationScreen({ navigation }) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraReady, setCameraReady] = useState(false);
   const [facing, setFacing] = useState('front');
@@ -106,7 +108,7 @@ export default function FaceRegistrationScreen({ navigation }) {
 
     } catch (error) {
       console.error('❌ Capture error:', error);
-      showToast('Không thể chụp ảnh. Vui lòng thử lại.', 'error');
+      showToast(t('faceRegistration.captureFailed'), 'error');
     } finally {
       setIsCapturing(false);
     }
@@ -118,7 +120,7 @@ export default function FaceRegistrationScreen({ navigation }) {
 
   const handleRegister = async () => {
     if (!capturedImage?.base64) {
-      showToast('Vui lòng chụp ảnh trước', 'warning');
+      showToast(t('faceRegistration.captureFailed'), 'warning');
       return;
     }
 
@@ -130,23 +132,23 @@ export default function FaceRegistrationScreen({ navigation }) {
       console.log('📦 Register result:', result);
 
       if (result.success) {
-        showToast('Đăng ký khuôn mặt thành công!', 'success');
+        showToast(t('faceRegistration.uploadSuccess'), 'success');
         setCapturedImage(null);
         loadRegisteredFaces(); // Reload faces list
       } else {
-        showToast(result.message || 'Đăng ký thất bại', 'error');
+        showToast(result.message || t('faceRegistration.uploadFailed'), 'error');
       }
     } catch (error) {
       console.error('❌ Register error:', error);
       
-      let errorMessage = 'Đăng ký thất bại. ';
+      let errorMessage = t('faceRegistration.uploadFailed');
       
       if (error.message?.includes('No face')) {
-        errorMessage = 'Không tìm thấy khuôn mặt trong ảnh. Vui lòng chụp lại.';
+        errorMessage = t('faceRegistration.captureFailed');
       } else if (error.message?.includes('maximum')) {
-        errorMessage = 'Bạn đã đạt số lượng khuôn mặt tối đa.';
+        errorMessage = error.message;
       } else {
-        errorMessage += error.message || 'Vui lòng thử lại.';
+        errorMessage = error.message || t('faceRegistration.uploadFailed');
       }
       
       showToast(errorMessage, 'error');
@@ -157,25 +159,25 @@ export default function FaceRegistrationScreen({ navigation }) {
 
   const handleDeleteFace = async (faceId) => {
     Alert.alert(
-      'Xác nhận xóa',
-      'Bạn có chắc muốn xóa khuôn mặt này?',
+      t('faceRegistration.deleteFace'),
+      t('faceRegistration.deleteConfirm'),
       [
-        { text: 'Hủy', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Xóa',
+          text: t('faceRegistration.deleteFace'),
           style: 'destructive',
           onPress: async () => {
             try {
               const result = await faceLoginService.deleteFace(faceId);
               if (result.success) {
-                showToast('Xóa khuôn mặt thành công!', 'success');
+                showToast(t('faceRegistration.deleteSuccess'), 'success');
                 loadRegisteredFaces();
               } else {
-                showToast(result.message || 'Xóa thất bại', 'error');
+                showToast(result.message || t('faceRegistration.deleteFailed'), 'error');
               }
             } catch (error) {
               console.error('Delete error:', error);
-              showToast('Không thể xóa khuôn mặt', 'error');
+              showToast(t('faceRegistration.deleteFailed'), 'error');
             }
           },
         },
@@ -193,15 +195,15 @@ export default function FaceRegistrationScreen({ navigation }) {
       <View style={styles.container}>
         <View style={styles.permissionContainer}>
           <Ionicons name="camera-outline" size={60} color="#666" />
-          <Text style={styles.permissionTitle}>Cần quyền Camera</Text>
+          <Text style={styles.permissionTitle}>{t('faceRegistration.cameraPermissionTitle')}</Text>
           <Text style={styles.permissionText}>
-            Ứng dụng cần quyền truy cập camera để đăng ký khuôn mặt.
+            {t('faceRegistration.cameraPermissionMessage')}
           </Text>
           <TouchableOpacity 
             style={styles.permissionButton}
             onPress={requestPermission}
           >
-            <Text style={styles.permissionButtonText}>Cấp quyền</Text>
+            <Text style={styles.permissionButtonText}>{t('faceRegistration.allowCamera')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -221,9 +223,9 @@ export default function FaceRegistrationScreen({ navigation }) {
 
       {/* Header Info */}
       <View style={styles.headerInfo}>
-        <Text style={styles.headerTitle}>Đăng ký khuôn mặt</Text>
+        <Text style={styles.headerTitle}>{t('faceRegistration.registerTitle')}</Text>
         <Text style={styles.headerSubtitle}>
-          Đăng ký khuôn mặt để đăng nhập nhanh hơn
+          {t('faceRegistration.registerDesc')}
         </Text>
       </View>
 
@@ -289,7 +291,7 @@ export default function FaceRegistrationScreen({ navigation }) {
                 disabled={isUploading}
               >
                 <Ionicons name="refresh" size={20} color="#666" />
-                <Text style={styles.retakeButtonText}>Chụp lại</Text>
+                <Text style={styles.retakeButtonText}>{t('faceRegistration.retakeButton')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -302,7 +304,7 @@ export default function FaceRegistrationScreen({ navigation }) {
                 ) : (
                   <>
                     <Ionicons name="checkmark-circle" size={20} color="#FFF" />
-                    <Text style={styles.registerButtonText}>Đăng ký</Text>
+                    <Text style={styles.registerButtonText}>{t('faceRegistration.uploadButton')}</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -313,21 +315,21 @@ export default function FaceRegistrationScreen({ navigation }) {
 
       {/* Instructions */}
       <View style={styles.instructions}>
-        <Text style={styles.instructionTitle}>Hướng dẫn:</Text>
-        <Text style={styles.instructionItem}>• Đưa khuôn mặt vào khung tròn</Text>
-        <Text style={styles.instructionItem}>• Đảm bảo ánh sáng đủ</Text>
-        <Text style={styles.instructionItem}>• Nhìn thẳng vào camera</Text>
-        <Text style={styles.instructionItem}>• Không đeo kính râm hoặc khẩu trang</Text>
+        <Text style={styles.instructionTitle}>{t('faceRegistration.instructions')}:</Text>
+        <Text style={styles.instructionItem}>• {t('faceRegistration.step1')}</Text>
+        <Text style={styles.instructionItem}>• {t('faceRegistration.step2')}</Text>
+        <Text style={styles.instructionItem}>• {t('faceRegistration.step3')}</Text>
+        <Text style={styles.instructionItem}>• {t('faceRegistration.step4')}</Text>
       </View>
 
       {/* Registered Faces List */}
       <View style={styles.facesSection}>
-        <Text style={styles.sectionTitle}>Khuôn mặt đã đăng ký</Text>
+        <Text style={styles.sectionTitle}>{t('faceRegistration.registeredFaces')}</Text>
         
         {loadingFaces ? (
           <ActivityIndicator color="#3b82f6" style={{ marginVertical: 20 }} />
         ) : registeredFaces.length === 0 ? (
-          <Text style={styles.noFacesText}>Chưa có khuôn mặt nào được đăng ký</Text>
+          <Text style={styles.noFacesText}>{t('faceRegistration.noFaces')}</Text>
         ) : (
           <View style={styles.facesList}>
             {registeredFaces.map((face, index) => (
@@ -336,7 +338,7 @@ export default function FaceRegistrationScreen({ navigation }) {
                   <Ionicons name="person-circle" size={40} color="#3b82f6" />
                   <View style={styles.faceDetails}>
                     <Text style={styles.faceLabel}>
-                      {face.label || `Khuôn mặt ${index + 1}`}
+                      {face.label || `${t('faceRegistration.title')} ${index + 1}`}
                     </Text>
                     <Text style={styles.faceDate}>
                       {face.createdAt ? new Date(face.createdAt).toLocaleDateString('vi-VN') : 'N/A'}

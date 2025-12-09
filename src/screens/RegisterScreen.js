@@ -12,8 +12,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function RegisterScreen({ navigation }) {
+  const { t } = useLanguage();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -25,32 +27,32 @@ export default function RegisterScreen({ navigation }) {
   const handleRegister = async () => {
     // Validation
     if (!fullName.trim()) {
-      Alert.alert('Error', 'Please enter your full name');
+      Alert.alert(t('common.error'), t('auth.fullNameRequired'));
       return;
     }
 
     if (!email.trim()) {
-      Alert.alert('Error', 'Please enter your email');
+      Alert.alert(t('common.error'), t('auth.emailRequired'));
       return;
     }
 
     if (!phone.trim()) {
-      Alert.alert('Error', 'Please enter your phone number');
+      Alert.alert(t('common.error'), t('auth.phoneRequired'));
       return;
     }
 
     if (!password.trim()) {
-      Alert.alert('Error', 'Please enter a password');
+      Alert.alert(t('common.error'), t('auth.passwordRequired'));
       return;
     }
 
     if (password !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
+      Alert.alert(t('common.error'), t('auth.passwordMismatch'));
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+      Alert.alert(t('common.error'), t('auth.passwordTooShort'));
       return;
     }
 
@@ -66,11 +68,11 @@ export default function RegisterScreen({ navigation }) {
 
       if (result.success) {
         Alert.alert(
-          'Success',
-          'Registration successful! Please verify your email with the OTP code sent to you.',
+          t('common.success'),
+          t('auth.otpSent'),
           [
             {
-              text: 'Continue',
+              text: t('auth.continueBtn'),
               onPress: () => navigation.navigate('OTPVerification', {
                 email: email.trim(),
                 fullName: fullName.trim(),
@@ -79,11 +81,11 @@ export default function RegisterScreen({ navigation }) {
           ]
         );
       } else {
-        Alert.alert('Registration Failed', result.message);
-      }
+        Alert.alert(t('auth.registerFailed'), result.message);
+      } 
     } catch (error) {
       console.error('Registration error:', error);
-      Alert.alert('Error', 'An unexpected error occurred. Please try again.');
+      Alert.alert(t('common.error'), t('auth.unexpectedError'));
     } finally {
       setLoading(false);
     }
@@ -101,18 +103,18 @@ export default function RegisterScreen({ navigation }) {
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.logoText}>🏠 EZStay</Text>
-          <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.description}>Sign up to get started</Text>
+          <Text style={styles.title}>{t('auth.createAccount')}</Text>
+          <Text style={styles.description}>{t('auth.signUpToStart')}</Text>
         </View>
 
         {/* Registration Form */}
         <View style={styles.formContainer}>
           {/* Full Name */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Full Name</Text>
+            <Text style={styles.label}>{t('auth.fullName')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your full name"
+              placeholder={t('auth.enterFullName')}
               value={fullName}
               onChangeText={setFullName}
               editable={!loading}
@@ -121,10 +123,10 @@ export default function RegisterScreen({ navigation }) {
 
           {/* Email */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>{t('auth.email')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your email"
+              placeholder={t('auth.enterEmail')}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -135,10 +137,10 @@ export default function RegisterScreen({ navigation }) {
 
           {/* Phone */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Phone Number</Text>
+            <Text style={styles.label}>{t('auth.phone')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your phone number"
+              placeholder={t('auth.enterPhone')}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -148,10 +150,10 @@ export default function RegisterScreen({ navigation }) {
 
           {/* Password */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t('auth.password')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your password"
+              placeholder={t('auth.enterPassword')}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -161,10 +163,10 @@ export default function RegisterScreen({ navigation }) {
 
           {/* Confirm Password */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Confirm Password</Text>
+            <Text style={styles.label}>{t('auth.confirmPassword')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Re-enter your password"
+              placeholder={t('auth.enterConfirmPassword')}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
@@ -181,18 +183,18 @@ export default function RegisterScreen({ navigation }) {
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.registerButtonText}>Register</Text>
+              <Text style={styles.registerButtonText}>{t('auth.register')}</Text>
             )}
           </TouchableOpacity>
 
           {/* Login Link */}
           <View style={styles.loginContainer}>
-            <Text style={styles.loginText}>Already have an account? </Text>
+            <Text style={styles.loginText}>{t('auth.alreadyHaveAccount')} </Text>
             <TouchableOpacity
               onPress={() => navigation.navigate('Login')}
               disabled={loading}
             >
-              <Text style={styles.loginLink}>Sign In</Text>
+              <Text style={styles.loginLink}>{t('auth.signIn')}</Text>
             </TouchableOpacity>
           </View>
         </View>

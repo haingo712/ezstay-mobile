@@ -282,6 +282,15 @@ export default function RentalPostDetailScreen({ route, navigation }) {
     ? post.imageUrls
     : ['https://via.placeholder.com/400x300?text=No+Image'];
 
+  // Extract data from nested objects
+  const price = post.room?.price || post.price || 0;
+  const area = post.room?.area || post.area || 0;
+  const address = post.boardingHouse?.location?.fullAddress || post.address || 'No address available';
+  const provinceName = post.boardingHouse?.location?.provinceName || '';
+  const districtName = post.boardingHouse?.location?.districtName || '';
+  const communeName = post.boardingHouse?.location?.communeName || '';
+  const viewCount = post.viewCount || 0;
+
   return (
     <ScrollView style={styles.container}>
       {/* Image Gallery */}
@@ -313,6 +322,12 @@ export default function RentalPostDetailScreen({ route, navigation }) {
           </Text>
         </View>
 
+        {/* View Count Badge */}
+        <View style={styles.viewCountBadge}>
+          <Ionicons name="eye-outline" size={14} color="#FFF" />
+          <Text style={styles.viewCountText}>{viewCount} views</Text>
+        </View>
+
         {/* Favorite Button */}
         <TouchableOpacity
           style={styles.favoriteButton}
@@ -331,7 +346,7 @@ export default function RentalPostDetailScreen({ route, navigation }) {
         <Text style={styles.title}>{post.title}</Text>
         
         <View style={styles.priceRow}>
-          <Text style={styles.price}>{formatPrice(post.price)}/month</Text>
+          <Text style={styles.price}>{formatPrice(price)}/month</Text>
           <View style={styles.statusBadge}>
             {post.postStatus === 0 ? (
               <>
@@ -362,20 +377,26 @@ export default function RentalPostDetailScreen({ route, navigation }) {
           <View style={styles.detailCard}>
             <Ionicons name="resize" size={20} color="#007AFF" />
             <Text style={styles.detailLabel}>Area</Text>
-            <Text style={styles.detailValue}>{post.area}m²</Text>
+            <Text style={styles.detailValue}>{area}m²</Text>
           </View>
           
           <View style={styles.detailCard}>
             <Ionicons name="bed" size={20} color="#007AFF" />
             <Text style={styles.detailLabel}>Room</Text>
-            <Text style={styles.detailValue}>{post.roomName || 'N/A'}</Text>
+            <Text style={styles.detailValue}>{post.room?.roomName || post.roomName || 'N/A'}</Text>
+          </View>
+          
+          <View style={styles.detailCard}>
+            <Ionicons name="eye" size={20} color="#007AFF" />
+            <Text style={styles.detailLabel}>Views</Text>
+            <Text style={styles.detailValue}>{viewCount}</Text>
           </View>
         </View>
 
         {/* Address */}
         <View style={styles.infoRow}>
           <Ionicons name="location" size={20} color="#007AFF" />
-          <Text style={styles.infoText}>{post.address || 'No address available'}</Text>
+          <Text style={styles.infoText}>{address}</Text>
         </View>
 
         {/* House Name */}
@@ -391,6 +412,14 @@ export default function RentalPostDetailScreen({ route, navigation }) {
           <Ionicons name="person" size={20} color="#007AFF" />
           <Text style={styles.infoText}>Posted by: {post.authorName || 'Unknown'}</Text>
         </View>
+
+        {/* Contact Phone */}
+        {post.contactPhone && (
+          <View style={styles.infoRow}>
+            <Ionicons name="call" size={20} color="#007AFF" />
+            <Text style={styles.infoText}>{post.contactPhone}</Text>
+          </View>
+        )}
 
         {/* Posted Date */}
         <View style={styles.infoRow}>
@@ -504,6 +533,23 @@ const styles = StyleSheet.create({
     borderRadius: 15,
   },
   imageCounterText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  viewCountBadge: {
+    position: 'absolute',
+    bottom: 15,
+    left: 15,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  viewCountText: {
     color: '#FFF',
     fontSize: 14,
     fontWeight: 'bold',

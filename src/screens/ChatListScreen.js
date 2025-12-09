@@ -12,10 +12,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import chatService from '../services/chatService';
 
 export default function ChatListScreen({ navigation }) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -23,6 +25,11 @@ export default function ChatListScreen({ navigation }) {
   useFocusEffect(
     React.useCallback(() => {
       loadChats();
+      
+      // No auto-refresh - only on focus
+      return () => {
+        // Cleanup
+      };
     }, [])
   );
 
@@ -45,7 +52,7 @@ export default function ChatListScreen({ navigation }) {
         console.log('Processing conversation:', JSON.stringify(conv, null, 2));
         
         // Backend returns: { id, ownerId, userId, user: {fullName, email, phone}, owner: {fullName, email, phone} }
-        let otherUserName = 'Unknown User';
+        let otherUserName = t('chat.unknownUser');
         let otherUserId = null;
         
         const currentUserId = user?.userId || user?.id;
@@ -57,18 +64,18 @@ export default function ChatListScreen({ navigation }) {
         
         if (isOwner) {
           // Current user is owner, show tenant's (user) info
-          otherUserName = conv.user?.fullName || conv.user?.FullName || 'Tenant';
+          otherUserName = conv.user?.fullName || conv.user?.FullName || t('chat.tenant');
           otherUserId = conv.userId || conv.UserId;
         } else {
           // Current user is tenant (user), show owner's info
-          otherUserName = conv.owner?.fullName || conv.owner?.FullName || 'Owner';
+          otherUserName = conv.owner?.fullName || conv.owner?.FullName || t('chat.owner');
           otherUserId = conv.ownerId || conv.OwnerId;
         }
         
         console.log(`Other user: ${otherUserName} (ID: ${otherUserId})`);
         
         // Get last message - ChatRoomResponse doesn't have lastMessage by default
-        let lastMessageText = 'Start a conversation';
+        let lastMessageText = t('chat.startConversation');
         let lastMessageTime = conv.createdAt || conv.CreatedAt;
         
         if (conv.lastMessage?.content) {
@@ -79,13 +86,21 @@ export default function ChatListScreen({ navigation }) {
           lastMessageTime = conv.lastMessage.SentAt;
         }
         
+        // Get avatar if available
+        let avatarUrl = null;
+        if (isOwner && conv.user) {
+          avatarUrl = conv.user.avatar || conv.user.Avatar;
+        } else if (!isOwner && conv.owner) {
+          avatarUrl = conv.owner.avatar || conv.owner.Avatar;
+        }
+        
         return {
           id: conv.id || conv.Id,
           name: otherUserName,
           lastMessage: lastMessageText,
           time: formatTime(lastMessageTime),
-          unread: conv.unreadCount || 0,
-          avatar: null,
+          unread: conv.unreadCount || conv.UnreadCount || 0,
+          avatar: avatarUrl,
           otherUserId: otherUserId,
         };
       });
@@ -109,11 +124,11 @@ export default function ChatListScreen({ navigation }) {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
+    if (diffMins < 1) return t('chat.justNow');
+    if (diffMins < 60) return `${diffMins}${t('chat.minutesAgo')}`;
+    if (diffHours < 24) return `${diffHours}${t('chat.hoursAgo')}`;
+    if (diffDays === 1) return t('chat.yesterday');
+    if (diffDays < 7) return `${diffDays}${t('chat.daysAgo')}`;
     
     return date.toLocaleDateString('en-US', { 
       month: 'short', 
@@ -128,8 +143,8 @@ export default function ChatListScreen({ navigation }) {
   };
 
   const renderChatItem = ({ item }) => {
-    const displayName = item.name || 'Unknown User';
-    const displayMessage = item.lastMessage || 'No messages yet';
+    const displayName = item.name || t('chat.unknownUser');
+    const displayMessage = item.lastMessage || t('chat.noMessages');
     const avatarLetter = displayName.charAt(0).toUpperCase() || 'U';
     
     return (
@@ -172,7 +187,7 @@ export default function ChatListScreen({ navigation }) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#2563eb" />
-        <Text style={styles.loadingText}>Loading chats...</Text>
+        <Text style={styles.loadingText}>{t('chat.loadingChats')}</Text>
       </View>
     );
   }
@@ -182,9 +197,9 @@ export default function ChatListScreen({ navigation }) {
       {chats.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="chatbubbles-outline" size={80} color="#d1d5db" />
-          <Text style={styles.emptyTitle}>No Messages Yet</Text>
+          <Text style={styles.emptyTitle}>{t('chat.noMessagesYet')}</Text>
           <Text style={styles.emptyText}>
-            Start chatting with property owners when you inquire about their listings
+            {t('chat.startChatting')}
           </Text>
         </View>
       ) : (

@@ -96,6 +96,14 @@ export default function SearchRoomsScreen({ navigation }) {
     const imageUrl = item.imageUrls && item.imageUrls.length > 0
       ? item.imageUrls[0]
       : 'https://via.placeholder.com/300x200?text=No+Image';
+    
+    // Get data from nested objects
+    const price = item.room?.price || item.price || 0;
+    const area = item.room?.area || item.area || 0;
+    const address = item.boardingHouse?.location?.fullAddress || item.address || 'No address';
+    const authorName = item.authorName || 'Unknown';
+    const contactPhone = item.contactPhone || '';
+    const viewCount = item.viewCount || 0;
 
     return (
       <TouchableOpacity
@@ -108,6 +116,11 @@ export default function SearchRoomsScreen({ navigation }) {
           style={styles.postImage}
           resizeMode="cover"
         />
+        {/* View count badge */}
+        <View style={styles.viewCountBadge}>
+          <Ionicons name="eye-outline" size={12} color="#FFF" />
+          <Text style={styles.viewCountText}>{viewCount}</Text>
+        </View>
         <View style={styles.postInfo}>
           <Text style={styles.postTitle} numberOfLines={2}>
             {item.title}
@@ -116,7 +129,7 @@ export default function SearchRoomsScreen({ navigation }) {
             <View style={styles.detailRow}>
               <Ionicons name="location-outline" size={16} color="#666" />
               <Text style={styles.detailText} numberOfLines={1}>
-                {item.address || 'No address'}
+                {address}
               </Text>
             </View>
             <View style={styles.detailRow}>
@@ -125,9 +138,15 @@ export default function SearchRoomsScreen({ navigation }) {
                 {item.houseName || 'Boarding House'}
               </Text>
             </View>
+            <View style={styles.detailRow}>
+              <Ionicons name="person-outline" size={16} color="#666" />
+              <Text style={styles.detailText} numberOfLines={1}>
+                {authorName} {contactPhone ? `• ${contactPhone}` : ''}
+              </Text>
+            </View>
             <View style={styles.priceRow}>
-              <Text style={styles.price}>{formatPrice(item.price)}</Text>
-              <Text style={styles.area}>{item.area}m²</Text>
+              <Text style={styles.price}>{formatPrice(price)}</Text>
+              <Text style={styles.area}>{area}m²</Text>
             </View>
           </View>
         </View>
@@ -406,6 +425,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 5,
+  },
+  viewCountBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  viewCountText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
   emptyContainer: {
     alignItems: 'center',

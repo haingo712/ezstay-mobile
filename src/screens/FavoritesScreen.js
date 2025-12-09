@@ -12,10 +12,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useLanguage } from '../contexts/LanguageContext';
 import favoriteService from '../services/favoriteService';
 import rentalPostService from '../services/rentalPostService';
 
 export default function FavoritesScreen({ navigation }) {
+  const { t } = useLanguage();
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -73,7 +75,7 @@ export default function FavoritesScreen({ navigation }) {
       setFavorites(posts.filter(p => p !== null));
     } catch (error) {
       console.error('Error loading favorites:', error);
-      Alert.alert('Error', 'Unable to load favorites');
+      Alert.alert(t('common.error'), t('favorites.cannotRemove'));
     } finally {
       setLoading(false);
     }
@@ -87,21 +89,21 @@ export default function FavoritesScreen({ navigation }) {
 
   const handleRemoveFavorite = async (favoriteId, postId) => {
     Alert.alert(
-      'Confirm',
-      'Are you sure you want to remove this from favorites?',
+      t('common.confirm'),
+      t('favorites.confirmRemove'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Remove',
+          text: t('favorites.removeBtn'),
           style: 'destructive',
           onPress: async () => {
             try {
               // Use favoriteId (not postId) to remove from backend
               await favoriteService.removeFavorite(favoriteId);
               setFavorites(favorites.filter(post => post.id !== postId));
-              Alert.alert('Success', 'Removed from favorites');
+              Alert.alert(t('common.success'), t('favorites.removed'));
             } catch (error) {
-              Alert.alert('Error', 'Unable to remove from favorites');
+              Alert.alert(t('common.error'), t('favorites.cannotRemove'));
             }
           },
         },
@@ -112,7 +114,7 @@ export default function FavoritesScreen({ navigation }) {
   const handlePostPress = (post) => {
     // Don't navigate if post was deleted
     if (post.isDeleted) {
-      Alert.alert('Thông báo', 'Bài đăng này đã bị xóa. Bạn có thể xóa khỏi danh sách yêu thích.');
+      Alert.alert(t('common.confirm'), t('favorites.postDeletedNotice'));
       return;
     }
     navigation.navigate('RentalPostDetail', { postId: post.id });
@@ -139,7 +141,7 @@ export default function FavoritesScreen({ navigation }) {
               {item.title}
             </Text>
             <Text style={{ color: '#999', fontSize: 12, marginTop: 5 }}>
-              Bài đăng này đã bị xóa
+              {t('favorites.postDeletedMsg')}
             </Text>
           </View>
 
@@ -177,7 +179,7 @@ export default function FavoritesScreen({ navigation }) {
           <View style={styles.detailRow}>
             <Ionicons name="location-outline" size={14} color="#666" />
             <Text style={styles.detailText} numberOfLines={1}>
-              {item.address || 'No address'}
+              {item.address || t('favorites.noAddress')}
             </Text>
           </View>
           
@@ -201,7 +203,7 @@ export default function FavoritesScreen({ navigation }) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <Text style={styles.loadingText}>{t('common.loading')}</Text>
       </View>
     );
   }
@@ -219,12 +221,12 @@ export default function FavoritesScreen({ navigation }) {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Ionicons name="heart-outline" size={80} color="#CCC" />
-            <Text style={styles.emptyText}>No favorite posts yet</Text>
+            <Text style={styles.emptyText}>{t('favorites.noFavoritePosts')}</Text>
             <TouchableOpacity
               style={styles.browseButton}
               onPress={() => navigation.navigate('SearchTab')}
             >
-              <Text style={styles.browseButtonText}>Explore Now</Text>
+              <Text style={styles.browseButtonText}>{t('favorites.exploreNow')}</Text>
             </TouchableOpacity>
           </View>
         }

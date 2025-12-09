@@ -54,14 +54,16 @@ class RentalPostService {
     const boardingHouse = post.boardingHouse || post.BoardingHouse || {};
     const location = boardingHouse.location || boardingHouse.Location || {};
 
-    // Get price and area from room data
-    const price = room.price || room.Price || post.price || post.Price || 0;
-    const area = room.area || room.Area || post.area || post.Area || 0;
+    // Get price - check root level first (backend often returns flat structure)
+    const price = post.price || post.Price || room.price || room.Price || 0;
+    
+    // Get area - check root level first
+    const area = post.area || post.Area || room.area || room.Area || 0;
 
-    // Get address from BoardingHouse.Location
-    const address = location.fullAddress || location.FullAddress || 
-                   post.address || post.Address || 
-                   boardingHouse.houseName || boardingHouse.HouseName || '';
+    // Get address - check root level first, then nested objects
+    const address = post.address || post.Address ||
+                   location.fullAddress || location.FullAddress || 
+                   boardingHouse.houseName || boardingHouse.HouseName || 'N/A';
 
     const normalized = {
       id: post.id || post.Id,

@@ -18,6 +18,7 @@ import UserContractCard from '../components/contracts/UserContractCard';
 import SignatureModal from '../components/contracts/SignatureModal';
 import ContractDetailModal from '../components/contracts/ContractDetailModal';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 
 /**
  * UserContractsScreen - Màn hình quản lý hợp đồng cho User (Người thuê)
@@ -28,10 +29,14 @@ import { useAuth } from '../contexts/AuthContext';
  */
 export default function UserContractsScreen({ navigation }) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   
   const [contracts, setContracts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  
+  // Filter state
+  const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'active', 'pending'
   
   // Selected contract for actions
   const [selectedContract, setSelectedContract] = useState(null);
@@ -58,7 +63,7 @@ export default function UserContractsScreen({ navigation }) {
       setContracts(data);
     } catch (error) {
       console.error('Error loading contracts:', error);
-      Alert.alert('Lỗi', 'Không thể tải danh sách hợp đồng');
+      Alert.alert(t('common.error'), t('contracts.loadError'));
     } finally {
       setLoading(false);
     }
@@ -81,7 +86,7 @@ export default function UserContractsScreen({ navigation }) {
     // Kiểm tra xem user đã ký chưa
     const tenantSignature = contract.tenantSignature || contract.TenantSignature;
     if (tenantSignature) {
-      Alert.alert('Thông báo', 'Bạn đã ký hợp đồng này rồi');
+      Alert.alert(t('common.notification'), 'You have already signed this contract');
       return;
     }
     
@@ -110,19 +115,12 @@ export default function UserContractsScreen({ navigation }) {
       throw new Error(verifyResult?.message || 'Mã OTP không đúng');
     }
 
-    // Step 2: Upload signature image to get URL
-    console.log('📤 Uploading signature image...');
-    let signatureUrl;
-    try {
-      signatureUrl = await imageService.uploadSignatureFromBase64(signatureBase64);
-      console.log('✅ Signature uploaded, URL:', signatureUrl);
-    } catch (uploadError) {
-      console.error('❌ Error uploading signature:', uploadError);
-      throw new Error('Không thể tải lên chữ ký. Vui lòng thử lại!');
-    }
-
-    // Step 3: Sign contract with signature URL
-    console.log('✍️ Signing contract with signature URL...');
+    // Step 2: Use base64 data URL directly as signature
+    // Backend accepts base64 data URL string directly
+    console.log('✍️ Signing contract with base64 signature...');
+    const signatureUrl = signatureBase64; // Use base64 data URL directly
+    
+    // Step 3: Sign contract with signature (base64 data URL)
     await contractService.signContract(contractId, signatureUrl);
     console.log('✅ Contract signed successfully');
   };
@@ -130,6 +128,31 @@ export default function UserContractsScreen({ navigation }) {
   const handleSignatureComplete = async () => {
     await loadContracts();
   };
+
+  // ===== Filter Functions =====
+
+  const getFilteredContracts = () => {
+    if (selectedTab === 'all') {
+      return contracts;
+    } else if (selectedTab === 'active') {
+      // Active = đã ký đầy đủ và status = 1
+      return contracts.filter(contract => {
+        const status = contract.contractStatus !== undefined ? contract.contractStatus : contract.ContractStatus;
+        const ownerSigned = contract.ownerSignature || contract.OwnerSignature;
+        const tenantSigned = contract.tenantSignature || contract.TenantSignature;
+        return status === 1 && ownerSigned && tenantSigned;
+      });
+    } else if (selectedTab === 'pending') {
+      // Pending = chưa ký đủ (user chưa ký)
+      return contracts.filter(contract => {
+        const tenantSigned = contract.tenantSignature || contract.TenantSignature;
+        return !tenantSigned;
+      });
+    }
+    return contracts;
+  };
+
+  const filteredContracts = getFilteredContracts();
 
   // ===== Render Functions =====
 
@@ -144,10 +167,9 @@ export default function UserContractsScreen({ navigation }) {
   const renderEmptyList = () => (
     <View style={styles.emptyContainer}>
       <Ionicons name="document-text-outline" size={80} color="#DDD" />
-      <Text style={styles.emptyTitle}>Chưa có hợp đồng</Text>
+      <Text style={styles.emptyTitle}>{t('contracts.noContracts')}</Text>
       <Text style={styles.emptySubtitle}>
-        Bạn chưa có hợp đồng thuê trọ nào.{'\n'}
-        Hãy liên hệ chủ nhà để tạo hợp đồng.
+        {t('contracts.contactOwner')}
       </Text>
     </View>
   );
@@ -156,45 +178,63 @@ export default function UserContractsScreen({ navigation }) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.loadingText}>Đang tải hợp đồng...</Text>
+        <Text style={styles.loadingText}>{t('common.loading')}</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {/* Header Stats */}
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>{contracts.length}</Text>
-          <Text style={styles.statLabel}>Tổng hợp đồng</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>
+      {/* Filter Tabs */}
+      <View style={styles.tabsContainer}>
+        <TouchableOpacity
+          style={[styles.tab, selectedTab === 'all' && styles.tabActive]}
+          onPress={() => setSelectedTab('all')}
+        >
+          <Text style={[styles.tabText, selectedTab === 'all' && styles.tabTextActive]}>
+            {t('contracts.all')}
+          </Text>
+          <Text style={[styles.tabCount, selectedTab === 'all' && styles.tabCountActive]}>
+            {contracts.length}
+          </Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.tab, selectedTab === 'active' && styles.tabActive]}
+          onPress={() => setSelectedTab('active')}
+        >
+          <Text style={[styles.tabText, selectedTab === 'active' && styles.tabTextActive]}>
+            {t('contracts.active')}
+          </Text>
+          <Text style={[styles.tabCount, selectedTab === 'active' && styles.tabCountActive]}>
             {contracts.filter(c => {
               const status = c.contractStatus !== undefined ? c.contractStatus : c.ContractStatus;
-              return status === 1;
+              const ownerSigned = c.ownerSignature || c.OwnerSignature;
+              const tenantSigned = c.tenantSignature || c.TenantSignature;
+              return status === 1 && ownerSigned && tenantSigned;
             }).length}
           </Text>
-          <Text style={styles.statLabel}>Đang hiệu lực</Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={styles.statNumber}>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.tab, selectedTab === 'pending' && styles.tabActive]}
+          onPress={() => setSelectedTab('pending')}
+        >
+          <Text style={[styles.tabText, selectedTab === 'pending' && styles.tabTextActive]}>
+            {t('contracts.pending')}
+          </Text>
+          <Text style={[styles.tabCount, selectedTab === 'pending' && styles.tabCountActive]}>
             {contracts.filter(c => {
-              const status = c.contractStatus !== undefined ? c.contractStatus : c.ContractStatus;
               const tenantSig = c.tenantSignature || c.TenantSignature;
-              return status === 0 && !tenantSig;
+              return !tenantSig;
             }).length}
           </Text>
-          <Text style={styles.statLabel}>Chờ ký</Text>
-        </View>
+        </TouchableOpacity>
       </View>
 
       {/* Contract List */}
       <FlatList
-        data={contracts}
+        data={filteredContracts}
         keyExtractor={(item) => (item.id || item.Id || Math.random()).toString()}
         renderItem={renderContractCard}
         contentContainerStyle={styles.listContent}
@@ -249,6 +289,40 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     color: '#666',
+  },
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E5E5',
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 15,
+    alignItems: 'center',
+    borderBottomWidth: 3,
+    borderBottomColor: 'transparent',
+  },
+  tabActive: {
+    borderBottomColor: '#007AFF',
+  },
+  tabText: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  tabTextActive: {
+    color: '#007AFF',
+    fontWeight: 'bold',
+  },
+  tabCount: {
+    fontSize: 18,
+    color: '#999',
+    fontWeight: 'bold',
+  },
+  tabCountActive: {
+    color: '#007AFF',
   },
   statsContainer: {
     flexDirection: 'row',

@@ -15,12 +15,14 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import authService from '../services/authService';
 import profileService from '../services/profileService';
 import ProvinceWardPicker from '../components/ProvinceWardPicker';
 
 export default function ProfileScreen({ navigation }) {
   const { user, updateUser } = useAuth();
+  const { t } = useLanguage();
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(null); // 'dateOfBirth' or 'citizenIdIssuedDate'
@@ -223,7 +225,7 @@ export default function ProfileScreen({ navigation }) {
         } else {
           // Only show error for non-404 errors
           console.error('❌ Unexpected error (not 404):', error.response?.status, error.message);
-          Alert.alert('Lỗi', 'Không thể tải dữ liệu profile. Vui lòng thử lại sau.');
+          Alert.alert(t('common.error'), t('profile.loadError'));
         }
       } finally {
         setLoading(false);
@@ -245,7 +247,7 @@ export default function ProfileScreen({ navigation }) {
       // Request permission
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Sorry, we need camera roll permissions to upload images.');
+        Alert.alert(t('profile.permissionDenied'), t('profile.permissionMessage'));
         return;
       }
 
@@ -272,7 +274,7 @@ export default function ProfileScreen({ navigation }) {
       }
     } catch (error) {
       console.error('Error picking image:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      Alert.alert(t('common.error'), t('profile.imageFailed'));
     }
   };
 
@@ -282,7 +284,7 @@ export default function ProfileScreen({ navigation }) {
       
       // Validate required fields for profile creation
       if (!formData.provinceId || !formData.wardId) {
-        Alert.alert('Required Fields', 'Please select Province and District/Ward before saving.');
+        Alert.alert(t('profile.requiredFields'), t('profile.selectProvinceWard'));
         setLoading(false);
         return;
       }
@@ -386,14 +388,14 @@ export default function ProfileScreen({ navigation }) {
           await updateUser(updatedProfile);
         }
         
-        Alert.alert('Success', existingProfile ? 'Profile updated successfully!' : 'Profile created successfully!');
+        Alert.alert(t('common.success'), existingProfile ? t('profile.updateSuccess') : t('profile.createSuccess'));
         setIsEditing(false);
       } else {
-        Alert.alert('Error', result.message || 'Failed to save profile');
+        Alert.alert(t('common.error'), result.message || t('profile.updateFailed'));
       }
     } catch (error) {
       console.error('Error updating profile:', error);
-      Alert.alert('Error', error.response?.data?.message || 'Unable to update profile');
+      Alert.alert(t('common.error'), error.response?.data?.message || t('profile.updateFailed'));
     } finally {
       setLoading(false);
     }
@@ -411,13 +413,13 @@ export default function ProfileScreen({ navigation }) {
           value={formData[field]}
           onChangeText={(value) => setFormData({ ...formData, [field]: value })}
           keyboardType={keyboardType}
-          placeholder={`Enter ${label.toLowerCase()}`}
+          placeholder={`${t('profile.enterPlaceholder')} ${label.toLowerCase()}`}
           placeholderTextColor="#9ca3af"
           multiline={multiline}
           numberOfLines={multiline ? 3 : 1}
         />
       ) : (
-        <Text style={styles.valueText}>{formData[field] || 'Not updated'}</Text>
+        <Text style={styles.valueText}>{formData[field] || t('profile.notUpdated')}</Text>
       )}
     </View>
   );
@@ -506,11 +508,11 @@ export default function ProfileScreen({ navigation }) {
               onPress={() => pickImage('avatar')}
             >
               <Ionicons name="camera" size={20} color="#3b82f6" />
-              <Text style={styles.changePhotoText}>Change Photo</Text>
+              <Text style={styles.changePhotoText}>{t('profile.changePhoto')}</Text>
             </TouchableOpacity>
           )}
         </View>
-        <Text style={styles.userName}>{user?.fullName || 'User'}</Text>
+        <Text style={styles.userName}>{user?.fullName || t('profile.user')}</Text>
         <View style={styles.roleBadge}>
           <Text style={styles.roleText}>
             {user?.role === 'Owner' ? '👑 Owner' : '👤 Tenant'}
@@ -521,29 +523,29 @@ export default function ProfileScreen({ navigation }) {
       {/* Basic Info */}
       <View style={styles.infoSection}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Basic Information</Text>
+          <Text style={styles.sectionTitle}>{t('profile.basicInfo')}</Text>
           {!isEditing && (
             <TouchableOpacity 
               style={styles.editButton}
               onPress={() => setIsEditing(true)}
             >
               <Ionicons name="create-outline" size={20} color="#3b82f6" />
-              <Text style={styles.editButtonText}>Edit</Text>
+              <Text style={styles.editButtonText}>{t('profile.edit')}</Text>
             </TouchableOpacity>
           )}
         </View>
 
         <View style={styles.fieldsContainer}>
-          {renderEditField('person-outline', 'Full Name', 'fullName', 'default', false)}
-          {renderDateField('calendar-outline', 'Date of Birth', 'dateOfBirth')}
-          {renderEditField('call-outline', 'Phone Number', 'phoneNumber', 'phone-pad', false)}
-          {renderEditField('mail-outline', 'Email', 'email', 'email-address', false)}
+          {renderEditField('person-outline', t('profile.fullName'), 'fullName', 'default', false)}
+          {renderDateField('calendar-outline', t('profile.dateOfBirth'), 'dateOfBirth')}
+          {renderEditField('call-outline', t('profile.phone'), 'phoneNumber', 'phone-pad', false)}
+          {renderEditField('mail-outline', t('profile.email'), 'email', 'email-address', false)}
           
           {/* Gender Picker */}
           <View style={styles.fieldContainer}>
             <View style={styles.fieldLabel}>
               <Ionicons name="male-female-outline" size={20} color="#6b7280" />
-              <Text style={styles.labelText}>Gender</Text>
+              <Text style={styles.labelText}>{t('profile.gender')}</Text>
             </View>
             {isEditing ? (
               <View style={styles.genderPickerContainer}>
@@ -552,37 +554,37 @@ export default function ProfileScreen({ navigation }) {
                   onPress={() => setFormData({ ...formData, gender: '1' })}
                 >
                   <Ionicons name="male" size={20} color={formData.gender === '1' ? '#3b82f6' : '#9ca3af'} />
-                  <Text style={[styles.genderButtonText, formData.gender === '1' && styles.genderButtonTextSelected]}>Male</Text>
+                  <Text style={[styles.genderButtonText, formData.gender === '1' && styles.genderButtonTextSelected]}>{t('profile.male')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.genderButton, formData.gender === '2' && styles.genderButtonSelected]}
                   onPress={() => setFormData({ ...formData, gender: '2' })}
                 >
                   <Ionicons name="female" size={20} color={formData.gender === '2' ? '#3b82f6' : '#9ca3af'} />
-                  <Text style={[styles.genderButtonText, formData.gender === '2' && styles.genderButtonTextSelected]}>Female</Text>
+                  <Text style={[styles.genderButtonText, formData.gender === '2' && styles.genderButtonTextSelected]}>{t('profile.female')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.genderButton, formData.gender === '3' && styles.genderButtonSelected]}
                   onPress={() => setFormData({ ...formData, gender: '3' })}
                 >
                   <Ionicons name="male-female" size={20} color={formData.gender === '3' ? '#3b82f6' : '#9ca3af'} />
-                  <Text style={[styles.genderButtonText, formData.gender === '3' && styles.genderButtonTextSelected]}>Other</Text>
+                  <Text style={[styles.genderButtonText, formData.gender === '3' && styles.genderButtonTextSelected]}>{t('profile.other')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <Text style={styles.valueText}>
-                {formData.gender === '1' ? 'Male' : formData.gender === '2' ? 'Female' : formData.gender === '3' ? 'Other' : 'Not updated'}
+                {formData.gender === '1' ? t('profile.male') : formData.gender === '2' ? t('profile.female') : formData.gender === '3' ? t('profile.other') : t('profile.notUpdated')}
               </Text>
             )}
           </View>
           
-          {renderEditField('document-text-outline', 'Bio', 'bio', 'default', true, true)}
+          {renderEditField('document-text-outline', t('profile.bio'), 'bio', 'default', true, true)}
         </View>
       </View>
 
       {/* Address Info */}
       <View style={styles.infoSection}>
-        <Text style={styles.sectionTitle}>Address Information</Text>
+        <Text style={styles.sectionTitle}>{t('profile.addressInfo')}</Text>
         <View style={styles.fieldsContainer}>
           <ProvinceWardPicker
             selectedProvinceId={formData.provinceId}
@@ -605,27 +607,27 @@ export default function ProfileScreen({ navigation }) {
             }}
             editable={isEditing}
           />
-          {renderEditField('navigate-outline', 'Address', 'address', 'default', true, true)}
-          {renderEditField('map-outline', 'Temporary Residence', 'temporaryResidence', 'default', true, true)}
+          {renderEditField('navigate-outline', t('profile.address'), 'address', 'default', true, true)}
+          {renderEditField('map-outline', t('profile.temporaryResidence'), 'temporaryResidence', 'default', true, true)}
         </View>
       </View>
 
       {/* Citizen ID Info */}
       <View style={styles.infoSection}>
-        <Text style={styles.sectionTitle}>Citizen ID Information</Text>
+        <Text style={styles.sectionTitle}>{t('profile.citizenIdInfo')}</Text>
         <View style={styles.fieldsContainer}>
-          {renderEditField('card-outline', 'Citizen ID Number', 'citizenIdNumber', 'number-pad')}
-          {renderDateField('calendar-outline', 'Issued Date', 'citizenIdIssuedDate')}
-          {renderEditField('location-outline', 'Issued Place', 'citizenIdIssuedPlace')}
-          {renderEditField('document-text-outline', 'Notes', 'notes', 'default', true, true)}
+          {renderEditField('card-outline', t('profile.citizenId'), 'citizenIdNumber', 'number-pad')}
+          {renderDateField('calendar-outline', t('profile.citizenIdIssuedDate'), 'citizenIdIssuedDate')}
+          {renderEditField('location-outline', t('profile.citizenIdIssuedPlace'), 'citizenIdIssuedPlace')}
+          {renderEditField('document-text-outline', t('profile.notes'), 'notes', 'default', true, true)}
           
           {/* Citizen ID Images */}
           <View style={styles.imageUploadSection}>
-            <Text style={styles.imageUploadTitle}>Citizen ID Images</Text>
+            <Text style={styles.imageUploadTitle}>{t('profile.citizenIdImages')}</Text>
             <View style={styles.imageUploadContainer}>
               {/* Front Image */}
               <View style={styles.imageUploadBox}>
-                <Text style={styles.imageLabel}>Front Side</Text>
+                <Text style={styles.imageLabel}>{t('profile.citizenIdFront')}</Text>
                 <TouchableOpacity
                   style={styles.imagePickerButton}
                   onPress={() => pickImage('frontImage')}
@@ -637,7 +639,7 @@ export default function ProfileScreen({ navigation }) {
                     <View style={styles.imagePlaceholder}>
                       <Ionicons name="card-outline" size={40} color="#9ca3af" />
                       <Text style={styles.imagePlaceholderText}>
-                        {isEditing ? 'Tap to upload' : 'No image'}
+                        {isEditing ? t('profile.tapToUpload') : t('profile.noImage')}
                       </Text>
                     </View>
                   )}
@@ -646,7 +648,7 @@ export default function ProfileScreen({ navigation }) {
 
               {/* Back Image */}
               <View style={styles.imageUploadBox}>
-                <Text style={styles.imageLabel}>Back Side</Text>
+                <Text style={styles.imageLabel}>{t('profile.citizenIdBack')}</Text>
                 <TouchableOpacity
                   style={styles.imagePickerButton}
                   onPress={() => pickImage('backImage')}
@@ -658,7 +660,7 @@ export default function ProfileScreen({ navigation }) {
                     <View style={styles.imagePlaceholder}>
                       <Ionicons name="card-outline" size={40} color="#9ca3af" />
                       <Text style={styles.imagePlaceholderText}>
-                        {isEditing ? 'Tap to upload' : 'No image'}
+                        {isEditing ? t('profile.tapToUpload') : t('profile.noImage')}
                       </Text>
                     </View>
                   )}
@@ -701,7 +703,7 @@ export default function ProfileScreen({ navigation }) {
               }
             }}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t('profile.cancel')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -714,7 +716,7 @@ export default function ProfileScreen({ navigation }) {
             ) : (
               <>
                 <Ionicons name="checkmark" size={20} color="#fff" />
-                <Text style={styles.saveButtonText}>Save</Text>
+                <Text style={styles.saveButtonText}>{t('common.save')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -723,7 +725,7 @@ export default function ProfileScreen({ navigation }) {
 
       {/* Account Info */}
       <View style={styles.infoSection}>
-        <Text style={styles.sectionTitle}>Account Information</Text>
+        <Text style={styles.sectionTitle}>{t('settings.accountInfo')}</Text>
         <View style={styles.fieldsContainer}>
           <View style={styles.fieldContainer}>
             <View style={styles.fieldLabel}>

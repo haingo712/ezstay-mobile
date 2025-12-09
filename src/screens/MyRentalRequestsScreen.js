@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useLanguage } from '../contexts/LanguageContext';
 import rentalRequestService from '../services/rentalRequestService';
 import roomService from '../services/roomService';
 
 export default function MyRentalRequestsScreen({ navigation }) {
+  const { t } = useLanguage();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -57,7 +59,7 @@ export default function MyRentalRequestsScreen({ navigation }) {
       setRequests(enrichedRequests);
     } catch (error) {
       console.error('❌ Error loading requests:', error);
-      Alert.alert('Lỗi', 'Không thể tải danh sách yêu cầu');
+      Alert.alert(t('common.error'), t('myRentalRequests.loadError'));
     } finally {
       setLoading(false);
     }
@@ -92,10 +94,10 @@ export default function MyRentalRequestsScreen({ navigation }) {
     const date = new Date(dateString);
     const diffInHours = Math.floor((now - date) / (1000 * 60 * 60));
 
-    if (diffInHours < 1) return 'Vừa xong';
-    if (diffInHours < 24) return `${diffInHours} giờ trước`;
+    if (diffInHours < 1) return t('myRentalRequests.justNow');
+    if (diffInHours < 24) return `${diffInHours} ${t('myRentalRequests.hoursAgo')}`;
     const diffInDays = Math.floor(diffInHours / 24);
-    return `${diffInDays} ngày trước`;
+    return `${diffInDays} ${t('myRentalRequests.daysAgo')}`;
   };
 
   const renderRequest = ({ item }) => (
@@ -106,47 +108,47 @@ export default function MyRentalRequestsScreen({ navigation }) {
         </View>
         <View style={styles.headerInfo}>
           <Text style={styles.roomName} numberOfLines={1}>
-            {item.roomName || 'Phòng trọ'}
+            {item.roomName || t('myRentalRequests.room')}
           </Text>
           <Text style={styles.houseName} numberOfLines={1}>
-            {item.boardingHouseName || 'Nhà trọ'}
+            {item.boardingHouseName || t('myRentalRequests.room')}
           </Text>
         </View>
         <View style={styles.statusBadge}>
           <Ionicons name="time" size={16} color="#FF9500" />
-          <Text style={styles.statusText}>Chờ duyệt</Text>
+          <Text style={styles.statusText}>{t('myRentalRequests.pending')}</Text>
         </View>
       </View>
 
       <View style={styles.cardBody}>
         <View style={styles.infoRow}>
           <Ionicons name="calendar" size={16} color="#666" />
-          <Text style={styles.infoLabel}>Nhận phòng:</Text>
+          <Text style={styles.infoLabel}>{t('myRentalRequests.checkIn')}:</Text>
           <Text style={styles.infoValue}>{formatDate(item.checkinDate)}</Text>
         </View>
 
         <View style={styles.infoRow}>
           <Ionicons name="calendar" size={16} color="#666" />
-          <Text style={styles.infoLabel}>Trả phòng:</Text>
+          <Text style={styles.infoLabel}>{t('myRentalRequests.checkOut')}:</Text>
           <Text style={styles.infoValue}>{formatDate(item.checkoutDate)}</Text>
         </View>
 
         <View style={styles.infoRow}>
           <Ionicons name="people" size={16} color="#666" />
-          <Text style={styles.infoLabel}>Số người:</Text>
-          <Text style={styles.infoValue}>{item.numberOfOccupants || 1} người</Text>
+          <Text style={styles.infoLabel}>{t('myRentalRequests.occupants')}:</Text>
+          <Text style={styles.infoValue}>{item.numberOfOccupants || 1} {t('myRentalRequests.people')}</Text>
         </View>
 
         {item.roomPrice > 0 && (
           <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Giá thuê:</Text>
-            <Text style={styles.priceValue}>{formatPrice(item.roomPrice)}/tháng</Text>
+            <Text style={styles.priceLabel}>{t('myRentalRequests.monthlyRent')}:</Text>
+            <Text style={styles.priceValue}>{formatPrice(item.roomPrice)}/{t('common.month')}</Text>
           </View>
         )}
       </View>
 
       <View style={styles.cardFooter}>
-        <Text style={styles.requestId}>ID: {item.id?.substring(0, 8)}...</Text>
+        <Text style={styles.requestId}>{t('myRentalRequests.requestId')}: {item.id?.substring(0, 8)}...</Text>
         <Text style={styles.timeAgo}>{getTimeAgo(item.createdAt)}</Text>
       </View>
     </View>
@@ -156,7 +158,7 @@ export default function MyRentalRequestsScreen({ navigation }) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.loadingText}>Đang tải...</Text>
+        <Text style={styles.loadingText}>{t('common.loading')}</Text>
       </View>
     );
   }
@@ -168,13 +170,13 @@ export default function MyRentalRequestsScreen({ navigation }) {
         <View style={styles.statCard}>
           <Ionicons name="document-text" size={24} color="#007AFF" />
           <Text style={styles.statValue}>{requests.length}</Text>
-          <Text style={styles.statLabel}>Tổng yêu cầu</Text>
+          <Text style={styles.statLabel}>{t('myRentalRequests.totalRequests')}</Text>
         </View>
 
         <View style={styles.statCard}>
           <Ionicons name="time" size={24} color="#FF9500" />
           <Text style={styles.statValue}>{requests.length}</Text>
-          <Text style={styles.statLabel}>Chờ duyệt</Text>
+          <Text style={styles.statLabel}>{t('myRentalRequests.pending')}</Text>
         </View>
       </View>
 
@@ -189,15 +191,15 @@ export default function MyRentalRequestsScreen({ navigation }) {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Ionicons name="document-text-outline" size={64} color="#CCC" />
-            <Text style={styles.emptyTitle}>Chưa có yêu cầu nào</Text>
+            <Text style={styles.emptyTitle}>{t('myRentalRequests.noRequests')}</Text>
             <Text style={styles.emptyText}>
-              Bạn chưa gửi yêu cầu thuê trọ nào. Hãy tìm phòng trọ phù hợp và gửi yêu cầu ngay!
+              {t('myRentalRequests.noRequestsDesc')}
             </Text>
             <TouchableOpacity
               style={styles.browseButton}
               onPress={() => navigation.navigate('HomeTab')}
             >
-              <Text style={styles.browseButtonText}>Tìm phòng trọ</Text>
+              <Text style={styles.browseButtonText}>{t('myRentalRequests.browseRooms')}</Text>
             </TouchableOpacity>
           </View>
         }
