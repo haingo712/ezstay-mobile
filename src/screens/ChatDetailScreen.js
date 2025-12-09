@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Image,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
@@ -25,6 +26,7 @@ export default function ChatDetailScreen({ route, navigation }) {
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     const displayName = recipientName || 'User';
@@ -53,6 +55,11 @@ export default function ChatDetailScreen({ route, navigation }) {
     });
 
     loadMessages();
+    
+    // No auto-refresh - only manual refresh
+    return () => {
+      // Cleanup
+    };
   }, [chatId, recipientName, recipientAvatar]);
 
   const loadMessages = async () => {
@@ -83,55 +90,35 @@ export default function ChatDetailScreen({ route, navigation }) {
     }
   };
 
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await loadMessages();
+    setRefreshing(false);
+  };
+
   const handleSend = async () => {
     if (!inputText.trim()) return;
 
     const messageContent = inputText.trim();
-    const tempId = `temp-${Date.now()}`;
+    setInputText(''); // Clear input immediately
     
-    // Optimistic update - add message immediately
-    const optimisticMessage = {
-      id: tempId,
-      senderId: user?.userId,
-      senderName: user?.fullName,
-      content: messageContent,
-      timestamp: new Date().toISOString(),
-      isRead: false,
-    };
-
-    setMessages(prev => [...prev, optimisticMessage]);
-    setInputText('');
-    
-    // Scroll to bottom immediately
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated: true });
-    }, 50);
-
     try {
       setSending(true);
-      console.log(`📤 Sending message to chat ${chatId}...`);
-
-      // Send via API
-      const sentMessage = await chatService.sendMessage(chatId, messageContent);
-      console.log('✅ Message sent:', sentMessage);
-
-      // Update with real message ID from backend
-      setMessages(prev => prev.map(msg => 
-        msg.id === tempId ? {
-          ...msg,
-          id: sentMessage.id || sentMessage.Id || tempId,
-        } : msg
-      ));
+      console.log('📤 Sending message via HTTP...');
+      
+      await chatService.sendMessage(chatId, messageContent);
+      
+      // Reload messages immediately after send
+      await loadMessages();
+      
+      // Scroll to bottom
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
     } catch (error) {
       console.error('💥 Error sending message:', error);
-      
-      // Remove optimistic message on error
-      setMessages(prev => prev.filter(msg => msg.id !== tempId));
-      
-      // Restore input text
-      setInputText(messageContent);
-      
-      Alert.alert('Lỗi', 'Không thể gửi tin nhắn. Vui lòng thử lại.');
+      Alert.alert('Error', 'Failed to send message');
+      setInputText(messageContent); // Restore input on error
     } finally {
       setSending(false);
     }
@@ -241,61 +228,72 @@ export default function ChatDetailScreen({ route, navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-    >
-      <FlatList
-        ref={flatListRef}
-        data={messages}
-        renderItem={renderMessage}
-        keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.messagesList}
-        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-        onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="chatbubbles-outline" size={64} color="#d1d5db" />
-            <Text style={styles.emptyText}>No messages yet</Text>
-            <Text style={styles.emptySubtext}>Start the conversation!</Text>
-          </View>
-        }
-      />
+    <View style={styles.container}>
+        <FlatList
+          ref={flatListRef}
+          data={messages}
+          renderItem={renderMessage}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={styles.messagesList}
+          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+          onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
+          refreshControl={
+            <RefreshControl 
+              refreshing={refreshing} 
+              onRefresh={handleRefresh}
+              tintColor="#3b82f6"
+              colors={['#3b82f6']}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons name="chatbubbles-outline" size={64} color="#d1d5db" />
+              <Text style={styles.emptyText}>No messages yet</Text>
+              <Text style={styles.emptySubtext}>Start the conversation!</Text>
+            </View>
+          }
+        />
 
       {/* Input Area */}
       <View style={styles.inputContainer}>
-        <TouchableOpacity style={styles.attachButton}>
-          <Ionicons name="add-circle-outline" size={28} color="#6b7280" />
-        </TouchableOpacity>
+        <View style={styles.inputWrapper}>
+          <TouchableOpacity style={styles.attachButton}>
+            <Ionicons name="happy-outline" size={24} color="#6b7280" />
+          </TouchableOpacity>
 
-        <TextInput
-          style={styles.input}
-          value={inputText}
-          onChangeText={setInputText}
-          placeholder="Type a message..."
-          placeholderTextColor="#9ca3af"
-          multiline
-          maxLength={500}
-        />
+          <TextInput
+            style={styles.input}
+            value={inputText}
+            onChangeText={setInputText}
+            placeholder="Nhập tin nhắn..."
+            placeholderTextColor="#9ca3af"
+            multiline
+            maxLength={500}
+          />
+          
+          <TouchableOpacity style={styles.attachButton}>
+            <Ionicons name="attach-outline" size={24} color="#6b7280" />
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
-          style={[styles.sendButton, sending && styles.sendButtonDisabled]}
+          style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
           onPress={handleSend}
           disabled={sending || !inputText.trim()}
+          activeOpacity={0.7}
         >
           {sending ? (
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <Ionicons
               name="send"
-              size={20}
-              color={inputText.trim() ? '#fff' : '#9ca3af'}
+              size={22}
+              color="#fff"
             />
           )}
         </TouchableOpacity>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -353,6 +351,7 @@ const styles = StyleSheet.create({
   messagesList: {
     paddingHorizontal: 12,
     paddingVertical: 12,
+    paddingBottom: 20, // Extra padding at bottom to prevent tab bar overlap
     flexGrow: 1,
   },
   messageRow: {
@@ -460,37 +459,55 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
     backgroundColor: '#fff',
     borderTopWidth: 1,
     borderTopColor: '#e5e7eb',
-    gap: 8,
+    gap: 10,
+  },
+  inputWrapper: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f3f4f6',
+    borderRadius: 24,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    minHeight: 44,
   },
   attachButton: {
-    padding: 6,
+    padding: 8,
     justifyContent: 'center',
     alignItems: 'center',
   },
   input: {
     flex: 1,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     fontSize: 15,
     color: '#111827',
     maxHeight: 100,
+    minHeight: 20,
   },
   sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#3b82f6',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#3b82f6',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
   sendButtonDisabled: {
     backgroundColor: '#d1d5db',
+    shadowOpacity: 0,
+    elevation: 0,
   },
 });

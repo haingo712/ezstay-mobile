@@ -126,7 +126,8 @@ export default function ContractCard({ contract, onView, onEdit, onDelete, onCan
           </TouchableOpacity>
         )}
 
-        {contractStatus === 0 && (
+        {/* Show Sign button if Owner hasn't signed yet and contract is not cancelled */}
+        {!hasOwnerSignature && contractStatus !== 3 && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onSign(contract)}>
             <Ionicons name="document-text-outline" size={20} color="#FF9500" />
             <Text style={styles.actionText}>Sign</Text>

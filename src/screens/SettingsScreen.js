@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,29 +7,26 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import authService from '../services/authService';
 
 export default function SettingsScreen({ navigation }) {
   const { user, logout, updateUser } = useAuth();
-  const [darkMode, setDarkMode] = useState(false);
+  const { language, changeLanguage, t } = useLanguage();
   const [notifications, setNotifications] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Debug: Log user data
-  React.useEffect(() => {
-    console.log('🔍 [SettingsScreen] User data:', JSON.stringify(user, null, 2));
-    console.log('🔍 [SettingsScreen] User fullName:', user?.fullName);
-    console.log('🔍 [SettingsScreen] User email:', user?.email);
-    console.log('🔍 [SettingsScreen] User phone:', user?.phone);
-  }, [user]);
-
-  // Refresh user data from backend on mount
-  React.useEffect(() => {
-    refreshUserData();
-  }, []);
+  // Refresh user data every time screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      refreshUserData();
+    }, [])
+  );
 
   const refreshUserData = async () => {
     try {
@@ -49,15 +46,33 @@ export default function SettingsScreen({ navigation }) {
 
   const handleLogout = () => {
     Alert.alert(
-      'Log Out',
-      'Are you sure you want to log out?',
+      t('auth.logout'),
+      t('auth.logoutConfirm'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Log Out',
+          text: t('auth.logout'),
           style: 'destructive',
           onPress: logout,
         },
+      ]
+    );
+  };
+  
+  const handleChangeLanguage = () => {
+    Alert.alert(
+      t('settings.language'),
+      'Choose your preferred language',
+      [
+        {
+          text: 'Tiếng Việt',
+          onPress: () => changeLanguage('vi'),
+        },
+        {
+          text: 'English',
+          onPress: () => changeLanguage('en'),
+        },
+        { text: t('common.cancel'), style: 'cancel' },
       ]
     );
   };
@@ -97,6 +112,15 @@ export default function SettingsScreen({ navigation }) {
     )
   );
 
+  if (refreshing && !user) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#3b82f6" />
+        <Text style={styles.loadingText}>Loading user info...</Text>
+      </View>
+    );
+  }
+
   return (
     <ScrollView style={styles.container}>
       {/* User Info Header */}
@@ -124,11 +148,11 @@ export default function SettingsScreen({ navigation }) {
 
       {/* Account Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Account</Text>
+        <Text style={styles.sectionTitle}>{t('settings.account')}</Text>
         {renderSettingItem(
           'person-outline',
-          'Personal Information',
-          'View and edit your profile',
+          t('settings.personalInfo'),
+          t('settings.personalInfoDesc'),
           () => navigation.navigate('Profile')
         )}
         
@@ -137,19 +161,19 @@ export default function SettingsScreen({ navigation }) {
           <View style={styles.registerOwnerContainer}>
             {renderSettingItem(
               'business-outline',
-              'Register as Owner',
-              'Become a property owner and start earning',
+              t('settings.registerOwner'),
+              t('settings.registerOwnerDesc'),
               () => navigation.navigate('RegisterOwner')
             )}
           </View>
         )}
         
-        {/* Yêu cầu thuê trọ - Only for User role (tenants) */}
+        {/* Rental Requests - Only for User role (tenants) */}
         {(user?.role === 1 || user?.Role === 1 || user?.role === 'User') && (
           renderSettingItem(
             'document-text-outline',
-            'Yêu cầu thuê trọ',
-            'Xem danh sách yêu cầu thuê trọ của bạn',
+            t('settings.rentalRequests'),
+            t('settings.rentalRequestsDesc'),
             () => navigation.navigate('ContractsTab', { 
               screen: 'MyRentalRequests' 
             })
@@ -158,51 +182,44 @@ export default function SettingsScreen({ navigation }) {
         
         {renderSettingItem(
           'lock-closed-outline',
-          'Change Password',
-          'Update your password',
+          t('settings.changePassword'),
+          t('settings.changePasswordDesc'),
           () => navigation.navigate('ChangePassword')
         )}
         {renderSettingItem(
           'scan-outline',
-          'Face Login',
-          'Register or manage face authentication',
+          t('settings.faceLogin'),
+          t('settings.faceLoginDesc'),
           () => navigation.navigate('FaceRegistration')
         )}
       </View>
 
       {/* Preferences Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Preferences</Text>
-        {renderToggleItem(
-          'moon-outline',
-          'Dark Mode',
-          'Enable dark theme',
-          darkMode,
-          setDarkMode
-        )}
+        <Text style={styles.sectionTitle}>{t('settings.preferences')}</Text>
         {renderToggleItem(
           'notifications-outline',
-          'Notifications',
-          'Receive app notifications',
+          t('settings.notifications'),
+          t('settings.notificationsDesc'),
           notifications,
           setNotifications
         )}
         {renderSettingItem(
           'language-outline',
-          'Language',
-          'English',
-          () => Alert.alert('Notice', 'Feature under development')
+          t('settings.language'),
+          language === 'vi' ? 'Tiếng Việt' : 'English',
+          handleChangeLanguage
         )}
       </View>
 
       {/* Support Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Support</Text>
+        <Text style={styles.sectionTitle}>{t('settings.support')}</Text>
         {renderSettingItem(
           'chatbubble-ellipses-outline',
-          'Contact Support',
-          'Send feedback or report issues',
-          () => Alert.alert('Notice', 'Feature under development')
+          t('settings.contactSupport'),
+          t('settings.contactSupportDesc'),
+          () => navigation.navigate('Support')
         )}
       </View>
 
@@ -212,7 +229,7 @@ export default function SettingsScreen({ navigation }) {
         onPress={handleLogout}
       >
         <Ionicons name="log-out-outline" size={24} color="#ef4444" />
-        <Text style={styles.logoutText}>Log Out</Text>
+        <Text style={styles.logoutText}>{t('auth.logout')}</Text>
       </TouchableOpacity>
 
       <View style={{ height: 30 }} />
@@ -342,5 +359,16 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     marginVertical: 4,
     overflow: 'hidden',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f9fafb',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#6b7280',
   },
 });

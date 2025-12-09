@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '../config/constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FileSystem from 'expo-file-system/legacy';
 
 /**
  * Image Service for uploading images to Filebase
@@ -241,34 +242,73 @@ class ImageService {
    * @returns {Promise<string>} - URL of uploaded signature image
    */
   async uploadSignatureFromBase64(base64Data) {
+    let fileUri = null;
+    
     try {
       console.log('🖌️ Uploading signature from base64...');
       console.log('📝 Base64 length:', base64Data?.length);
       
       const authHeader = await this.getAuthHeader();
       
-      const formData = new FormData();
-      
-      // Convert base64 to file format for React Native
-      // base64Data format: "data:image/png;base64,..." 
+      // Extract base64 string (remove data URI prefix if present)
       const base64String = base64Data.includes('base64,') 
         ? base64Data.split('base64,')[1] 
         : base64Data;
       
-      formData.append('File', {
-        uri: base64Data, // React Native can handle data URI
-        name: `signature_${Date.now()}.png`,
-        type: 'image/png',
+      // Create a blob-like object for React Native
+      const fileName = `signature_${Date.now()}.png`;
+      
+      // Use FileSystem to save and upload
+      fileUri = `${FileSystem.cacheDirectory}${fileName}`;
+      
+      console.log('💾 Writing signature to temporary file:', fileUri);
+      
+      // Write base64 to file (use 'base64' as encoding string)
+      await FileSystem.writeAsStringAsync(fileUri, base64String, {
+        encoding: 'base64',
       });
-
-      console.log('📡 Sending signature to:', `${this.apiUrl}/upload`);
-      const response = await fetch(`${this.apiUrl}/upload`, {
-        method: 'POST',
-        headers: {
-          ...authHeader,
-        },
-        body: formData,
-      });
+      
+      console.log('✅ File written successfully');
+      
+      // Try multiple endpoints with timeout
+      const endpoints = [
+        `${this.apiUrl}/upload`, // Port 5032
+        `${this.apiUrlHttps}/upload`, // Port 7080 HTTPS
+      ];
+      
+      let uploadResult = null;
+      let lastError = null;
+      
+      for (const endpoint of endpoints) {
+        try {
+          console.log('📡 Trying to upload signature to:', endpoint);
+          
+          uploadResult = await Promise.race([
+            FileSystem.uploadAsync(endpoint, fileUri, {
+              httpMethod: 'POST',
+              uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+              fieldName: 'File',
+              headers: {
+                ...authHeader,
+              },
+            }),
+            new Promise((_, reject) => 
+              setTimeout(() => reject(new Error('Upload timeout')), 10000)
+            ),
+          ]);
+          
+          console.log('✅ Upload successful to:', endpoint);
+          break; // Success, exit loop
+        } catch (error) {
+          console.warn(`⚠️ Failed to upload to ${endpoint}:`, error.message);
+          lastError = error;
+          uploadResult = null;
+        }
+      }
+      
+      if (!uploadResult) {
+        throw lastError || new Error('All upload endpoints failed');
+      }
 
       console.log('📥 Response status:', response.status);
 
@@ -283,15 +323,40 @@ class ImageService {
         throw new Error(`Upload signature failed: ${errorText || response.statusText}`);
       }
 
-      const data = await response.json();
+      console.log('📥 Upload result status:', uploadResult.status);
+      console.log('📥 Upload result body:', uploadResult.body);
+
+      if (uploadResult.status !== 200) {
+        throw new Error(`Upload failed with status ${uploadResult.status}: ${uploadResult.body}`);
+      }
+
+      const data = JSON.parse(uploadResult.body);
       console.log('✅ Response data:', JSON.stringify(data, null, 2));
       
       const url = data.url || data.Url;
       console.log('✅ Signature uploaded:', url);
       
+      // Clean up temporary file
+      try {
+        await FileSystem.deleteAsync(fileUri, { idempotent: true });
+        console.log('🗑️ Cleaned up temporary file');
+      } catch (cleanupError) {
+        console.warn('⚠️ Could not delete temporary file:', cleanupError);
+      }
+      
       return url;
     } catch (error) {
       console.error('💥 Error uploading signature:', error);
+      
+      // Clean up temporary file on error too
+      if (fileUri) {
+        try {
+          await FileSystem.deleteAsync(fileUri, { idempotent: true });
+        } catch (cleanupError) {
+          // Ignore cleanup errors
+        }
+      }
+      
       throw error;
     }
   }

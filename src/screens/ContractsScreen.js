@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
+import { useAuth } from '../contexts/AuthContext';
 import contractService from '../services/contractService';
 import otpService from '../services/otpService';
 import imageService from '../services/imageService';
@@ -25,6 +26,7 @@ import CreateContractModal from '../components/contracts/CreateContractModal';
 
 export default function ContractsScreen({ route, navigation }) {
   const { houseId, houseName } = route.params || {};
+  const { user } = useAuth();
   
   // Redirect if no houseId provided
   React.useEffect(() => {
@@ -41,6 +43,9 @@ export default function ContractsScreen({ route, navigation }) {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  
+  // Filter state
+  const [selectedTab, setSelectedTab] = useState('all'); // 'all', 'active', 'pending'
   
   // Selected contract for actions
   const [selectedContract, setSelectedContract] = useState(null);
@@ -129,17 +134,6 @@ export default function ContractsScreen({ route, navigation }) {
   };
 
   const handleSign = (contract) => {
-    // Kiểm tra xem người thuê đã ký chưa - Owner chỉ được ký sau khi Tenant đã ký
-    const tenantSignature = contract.tenantSignature || contract.TenantSignature;
-    if (!tenantSignature) {
-      Alert.alert(
-        'Không thể ký',
-        'Người thuê chưa ký hợp đồng. Vui lòng đợi người thuê ký trước.',
-        [{ text: 'Đã hiểu', style: 'default' }]
-      );
-      return;
-    }
-    
     // Kiểm tra xem Owner đã ký chưa
     const ownerSignature = contract.ownerSignature || contract.OwnerSignature;
     if (ownerSignature) {
@@ -147,6 +141,7 @@ export default function ContractsScreen({ route, navigation }) {
       return;
     }
     
+    // Owner có thể ký trước hoặc sau Tenant
     setSelectedContract(contract);
     setShowSignatureModal(true);
   };
@@ -207,18 +202,12 @@ export default function ContractsScreen({ route, navigation }) {
       throw new Error(verifyResult?.message || 'Mã OTP không đúng');
     }
 
-    // Step 2: Upload signature image to get URL
-    console.log('📤 Uploading signature image...');
-    let signatureUrl;
-    try {
-      signatureUrl = await imageService.uploadSignatureFromBase64(signatureBase64);
-      console.log('✅ Signature uploaded, URL:', signatureUrl);
-    } catch (uploadError) {
-      console.error('❌ Error uploading signature:', uploadError);
-      throw new Error('Không thể tải lên chữ ký. Vui lòng thử lại!');
-    }
-
-    // Step 3: Sign contract with signature URL
+    // Step 2: Use base64 data URL directly as signature
+    // Backend accepts base64 data URL string directly
+    console.log('✍️ Signing contract with base64 signature...');
+    const signatureUrl = signatureBase64; // Use base64 data URL directly
+    
+    // Step 3: Sign contract with signature (base64 data URL)
     await contractService.signContract(contractId, signatureUrl);
   };
 
@@ -271,6 +260,31 @@ export default function ContractsScreen({ route, navigation }) {
     }
   };
 
+  // Filter contracts based on selected tab
+  const getFilteredContracts = () => {
+    if (selectedTab === 'all') {
+      return contracts;
+    } else if (selectedTab === 'active') {
+      // Active = đã ký đầy đủ và đang trong thời hạn
+      return contracts.filter(contract => {
+        const ownerSigned = contract.ownerSignature || contract.OwnerSignature;
+        const tenantSigned = contract.tenantSignature || contract.TenantSignature;
+        const status = contract.status || contract.Status || 0;
+        return ownerSigned && tenantSigned && status === 1; // Status 1 = Active
+      });
+    } else if (selectedTab === 'pending') {
+      // Pending = chưa ký đủ hoặc chờ ký
+      return contracts.filter(contract => {
+        const ownerSigned = contract.ownerSignature || contract.OwnerSignature;
+        const tenantSigned = contract.tenantSignature || contract.TenantSignature;
+        return !ownerSigned || !tenantSigned;
+      });
+    }
+    return contracts;
+  };
+
+  const filteredContracts = getFilteredContracts();
+
   const renderContractCard = ({ item }) => (
     <ContractCard
       contract={item}
@@ -300,8 +314,42 @@ export default function ContractsScreen({ route, navigation }) {
         <Text style={styles.headerSubtitle}>{contracts.length} contracts</Text>
       </View>
 
+      {/* Filter Tabs */}
+      <View style={styles.tabsContainer}>
+        <TouchableOpacity
+          style={[styles.tab, selectedTab === 'all' && styles.tabActive]}
+          onPress={() => setSelectedTab('all')}
+        >
+          <Text style={[styles.tabText, selectedTab === 'all' && styles.tabTextActive]}>
+            Tổng hợp ({contracts.length})
+          </Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.tab, selectedTab === 'active' && styles.tabActive]}
+          onPress={() => setSelectedTab('active')}
+        >
+          <Text style={[styles.tabText, selectedTab === 'active' && styles.tabTextActive]}>
+            Đang hiệu lực ({getFilteredContracts().length})
+          </Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.tab, selectedTab === 'pending' && styles.tabActive]}
+          onPress={() => setSelectedTab('pending')}
+        >
+          <Text style={[styles.tabText, selectedTab === 'pending' && styles.tabTextActive]}>
+            Chờ ký ({contracts.filter(c => {
+              const ownerSigned = c.ownerSignature || c.OwnerSignature;
+              const tenantSigned = c.tenantSignature || c.TenantSignature;
+              return !ownerSigned || !tenantSigned;
+            }).length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <FlatList
-        data={contracts}
+        data={filteredContracts}
         renderItem={renderContractCard}
         keyExtractor={(item) => (item.id || item.Id).toString()}
         contentContainerStyle={styles.listContent}
@@ -353,6 +401,7 @@ export default function ContractsScreen({ route, navigation }) {
         visible={showSignatureModal}
         onClose={() => setShowSignatureModal(false)}
         contract={selectedContract}
+        userEmail={user?.email || user?.Email}
         onSignatureComplete={handleSignatureComplete}
         onSendOtp={handleSendOtp}
         onVerifyOtp={handleVerifyOtp}
@@ -416,6 +465,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
     marginTop: 4,
+  },
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E5E5',
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabActive: {
+    borderBottomColor: '#34C759',
+  },
+  tabText: {
+    fontSize: 13,
+    color: '#666',
+    fontWeight: '500',
+  },
+  tabTextActive: {
+    color: '#34C759',
+    fontWeight: 'bold',
   },
   listContent: {
     padding: 15,

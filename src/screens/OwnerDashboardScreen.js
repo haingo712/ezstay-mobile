@@ -119,15 +119,6 @@ export default function OwnerDashboardScreen({ navigation }) {
           <Text style={styles.welcomeText}>Welcome back,</Text>
           <Text style={styles.userName}>{user?.fullName || 'Owner'} 👋</Text>
         </View>
-        <TouchableOpacity
-          style={styles.notificationButton}
-          onPress={() => navigation.navigate('Notifications')}
-        >
-          <Ionicons name="notifications-outline" size={24} color="#333" />
-          <View style={styles.notificationBadge}>
-            <Text style={styles.badgeText}>3</Text>
-          </View>
-        </TouchableOpacity>
       </View>
 
       {/* Statistics Cards */}
@@ -162,51 +153,6 @@ export default function OwnerDashboardScreen({ navigation }) {
           value={stats.activePosts}
           color="#5856D6"
           onPress={() => navigation.navigate('PostsTab')}
-        />
-      </View>
-
-      {/* Quick Actions */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
-        
-        <QuickActionCard
-          icon="add-circle"
-          title="Add New House"
-          description="Create a new boarding house to manage"
-          color="#FF9500"
-          onPress={() => navigation.navigate('CreateBoardingHouse')}
-        />
-
-        <QuickActionCard
-          icon="create"
-          title="Create Rental Post"
-          description="Post a new listing for vacant rooms"
-          color="#34C759"
-          onPress={() => navigation.navigate('CreatePost')}
-        />
-
-        <QuickActionCard
-          icon="people"
-          title="Manage Requests"
-          description="View and respond to rental requests"
-          color="#007AFF"
-          onPress={() => navigation.navigate('TenantRequests')}
-        />
-
-        <QuickActionCard
-          icon="document-attach"
-          title="Contracts"
-          description="Select a boarding house to manage contracts"
-          color="#5856D6"
-          onPress={() => navigation.navigate('MyBoardingHouses')}
-        />
-
-        <QuickActionCard
-          icon="cash"
-          title="Manage Utilities"
-          description="Manage electricity, water, and services"
-          color="#FF3B30"
-          onPress={() => navigation.navigate('Utilities')}
         />
       </View>
 

@@ -15,6 +15,7 @@ import * as Device from 'expo-device';
 import { Ionicons } from '@expo/vector-icons';
 import faceLoginService from '../../services/faceLoginService';
 import Toast from '../Toast';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -23,6 +24,7 @@ const { width, height } = Dimensions.get('window');
  * Uses device camera to capture face and authenticate with backend
  */
 export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
+  const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
   const [isCapturing, setIsCapturing] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -90,7 +92,7 @@ export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
       console.log('📦 Face login result:', result);
 
       if (result.success && result.token) {
-        showToast('Đăng nhập thành công!', 'success');
+        showToast(t('faceLogin.success'), 'success');
         
         // Delay to show success toast
         setTimeout(() => {
@@ -98,21 +100,21 @@ export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
           onClose();
         }, 1000);
       } else {
-        showToast(result.message || 'Không nhận diện được khuôn mặt', 'error');
+        showToast(result.message || t('faceLogin.failed'), 'error');
       }
     } catch (error) {
       console.error('❌ Face login error:', error);
       
-      let errorMessage = 'Đăng nhập thất bại. ';
+      let errorMessage = t('faceLogin.loginFailed');
       
       if (error.message?.includes('No face')) {
-        errorMessage = 'Không tìm thấy khuôn mặt. Vui lòng đưa mặt vào khung hình.';
+        errorMessage = t('faceLogin.noFaceDetected');
       } else if (error.message?.includes('not registered')) {
-        errorMessage = 'Khuôn mặt chưa được đăng ký. Vui lòng đăng ký trước.';
+        errorMessage = t('faceLogin.faceNotRegistered');
       } else if (error.message?.includes('network') || error.message?.includes('Network')) {
-        errorMessage = 'Lỗi kết nối. Vui lòng kiểm tra mạng.';
+        errorMessage = t('faceLogin.networkError');
       } else {
-        errorMessage += error.message || 'Vui lòng thử lại.';
+        errorMessage += error.message || t('faceLogin.tryAgain');
       }
       
       showToast(errorMessage, 'error');
@@ -138,21 +140,21 @@ export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
         <View style={styles.container}>
           <View style={styles.permissionContainer}>
             <Ionicons name="camera-outline" size={60} color="#666" />
-            <Text style={styles.permissionTitle}>Cần quyền Camera</Text>
+            <Text style={styles.permissionTitle}>{t('faceLogin.permissionTitle')}</Text>
             <Text style={styles.permissionText}>
-              Ứng dụng cần quyền truy cập camera để đăng nhập bằng khuôn mặt.
+              {t('faceLogin.permissionMessage')}
             </Text>
             <TouchableOpacity 
               style={styles.permissionButton}
               onPress={requestPermission}
             >
-              <Text style={styles.permissionButtonText}>Cấp quyền</Text>
+              <Text style={styles.permissionButtonText}>{t('faceLogin.grantPermission')}</Text>
             </TouchableOpacity>
             <TouchableOpacity 
               style={styles.closeButton}
               onPress={onClose}
             >
-              <Text style={styles.closeButtonText}>Đóng</Text>
+              <Text style={styles.closeButtonText}>{t('faceLogin.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -182,7 +184,7 @@ export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
           <TouchableOpacity style={styles.headerButton} onPress={onClose}>
             <Ionicons name="close" size={28} color="#FFF" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Đăng nhập bằng khuôn mặt</Text>
+          <Text style={styles.headerTitle}>{t('faceLogin.title')}</Text>
           <TouchableOpacity style={styles.headerButton} onPress={toggleCameraFacing}>
             <Ionicons name="camera-reverse" size={28} color="#FFF" />
           </TouchableOpacity>
@@ -212,10 +214,10 @@ export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
         {/* Instructions */}
         <View style={styles.instructions}>
           <Text style={styles.instructionText}>
-            Đưa khuôn mặt vào khung tròn
+            {t('faceLogin.instruction')}
           </Text>
           <Text style={styles.instructionSubtext}>
-            Đảm bảo ánh sáng đủ và nhìn thẳng vào camera
+            {t('faceLogin.subinstruction')}
           </Text>
         </View>
 
@@ -239,7 +241,7 @@ export default function FaceLoginModal({ visible, onClose, onLoginSuccess }) {
           </TouchableOpacity>
           
           <Text style={styles.captureHint}>
-            {isProcessing ? 'Đang xác thực...' : 'Nhấn để quét khuôn mặt'}
+            {isProcessing ? t('faceLogin.authenticating') : t('faceLogin.scanFace')}
           </Text>
         </View>
       </View>

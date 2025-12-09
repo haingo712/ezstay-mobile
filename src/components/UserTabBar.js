@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLanguage } from '../contexts/LanguageContext';
 
 // Screens
 import HomeScreen from '../screens/HomeScreen';
@@ -19,6 +20,7 @@ import FaceRegistrationScreen from '../screens/FaceRegistrationScreen';
 import SendRentalRequestScreen from '../screens/SendRentalRequestScreen';
 import MyRentalRequestsScreen from '../screens/MyRentalRequestsScreen';
 import RegisterOwnerScreen from '../screens/RegisterOwnerScreen';
+import SupportScreen from '../screens/SupportScreen';
 
 const UserTab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
@@ -29,6 +31,7 @@ const SettingsStack = createNativeStackNavigator();
 
 // Home Stack Navigator
 function HomeStackScreen() {
+  const { t } = useLanguage();
   return (
     <HomeStack.Navigator 
       screenOptions={{ 
@@ -39,27 +42,30 @@ function HomeStackScreen() {
       <HomeStack.Screen 
         name="HomeScreen" 
         component={HomeScreen}
-        options={{ title: 'Trang chủ' }}
+        options={{ title: t('home.title') }}
       />
       <HomeStack.Screen 
         name="RentalPostDetail" 
         component={RentalPostDetailScreen}
-        options={{ title: 'Post Details' }}
+        options={{ title: t('home.postDetails') }}
       />
       <HomeStack.Screen 
         name="BoardingHouseDetail" 
         component={BoardingHouseDetailScreen}
-        options={{ title: 'House Details' }}
+        options={{ title: t('home.houseDetails') }}
       />
       <HomeStack.Screen 
         name="ChatDetail" 
         component={ChatDetailScreen}
-        options={{ title: 'Chat' }}
+        options={{ 
+          title: t('chat.title'),
+          tabBarStyle: { display: 'none' }
+        }}
       />
       <HomeStack.Screen 
         name="SendRentalRequest" 
         component={SendRentalRequestScreen}
-        options={{ title: 'Yêu cầu thuê trọ' }}
+        options={{ title: t('home.sendRentalRequest') }}
       />
     </HomeStack.Navigator>
   );
@@ -67,6 +73,7 @@ function HomeStackScreen() {
 
 // Favorites Stack Navigator
 function FavoritesStackScreen() {
+  const { t } = useLanguage();
   return (
     <FavoritesStack.Navigator 
       screenOptions={{ 
@@ -77,22 +84,25 @@ function FavoritesStackScreen() {
       <FavoritesStack.Screen 
         name="FavoritesScreen" 
         component={FavoritesScreen}
-        options={{ title: 'Yêu thích' }}
+        options={{ title: t('favorites.title') }}
       />
       <FavoritesStack.Screen 
         name="RentalPostDetail" 
         component={RentalPostDetailScreen}
-        options={{ title: 'Post Details' }}
+        options={{ title: t('home.postDetails') }}
       />
       <FavoritesStack.Screen 
         name="ChatDetail" 
         component={ChatDetailScreen}
-        options={{ title: 'Chat' }}
+        options={{ 
+          title: t('chat.title'),
+          tabBarStyle: { display: 'none' }
+        }}
       />
       <FavoritesStack.Screen 
         name="SendRentalRequest" 
         component={SendRentalRequestScreen}
-        options={{ title: 'Yêu cầu thuê trọ' }}
+        options={{ title: t('home.sendRentalRequest') }}
       />
     </FavoritesStack.Navigator>
   );
@@ -100,6 +110,7 @@ function FavoritesStackScreen() {
 
 // Chat Stack Navigator
 function ChatStackScreen() {
+  const { t } = useLanguage();
   return (
     <ChatStack.Navigator 
       screenOptions={{ 
@@ -110,19 +121,23 @@ function ChatStackScreen() {
       <ChatStack.Screen 
         name="ChatListScreen" 
         component={ChatListScreen}
-        options={{ title: 'Tin nhắn' }}
+        options={{ title: t('chat.title') }}
       />
       <ChatStack.Screen 
         name="ChatDetail" 
         component={ChatDetailScreen}
-        options={{ title: 'Chat' }}
+        options={{ 
+          title: t('chat.title'),
+          tabBarStyle: { display: 'none' }
+        }}
       />
     </ChatStack.Navigator>
   );
 }
 
-// Contracts Stack Navigator (for User role)
+// Contracts Stack Navigator
 function ContractsStackScreen() {
+  const { t } = useLanguage();
   return (
     <ContractsStack.Navigator 
       screenOptions={{ 
@@ -133,12 +148,12 @@ function ContractsStackScreen() {
       <ContractsStack.Screen 
         name="UserContractsScreen" 
         component={UserContractsScreen}
-        options={{ title: 'Hợp đồng' }}
+        options={{ title: t('contracts.title') }}
       />
       <ContractsStack.Screen 
         name="MyRentalRequests" 
         component={MyRentalRequestsScreen}
-        options={{ title: 'Yêu cầu thuê trọ' }}
+        options={{ title: t('home.sendRentalRequest') }}
       />
     </ContractsStack.Navigator>
   );
@@ -146,6 +161,7 @@ function ContractsStackScreen() {
 
 // Settings Stack Navigator
 function SettingsStackScreen() {
+  const { t } = useLanguage();
   return (
     <SettingsStack.Navigator 
       screenOptions={{ 
@@ -156,27 +172,32 @@ function SettingsStackScreen() {
       <SettingsStack.Screen 
         name="SettingsScreen" 
         component={SettingsScreen}
-        options={{ title: 'Cài đặt' }}
+        options={{ title: t('settings.title') }}
       />
       <SettingsStack.Screen 
         name="Profile" 
         component={ProfileScreen}
-        options={{ title: 'Personal Information' }}
+        options={{ title: t('settings.personalInfo') }}
       />
       <SettingsStack.Screen 
         name="ChangePassword" 
         component={ChangePasswordScreen}
-        options={{ title: 'Change Password' }}
+        options={{ title: t('settings.changePassword') }}
       />
       <SettingsStack.Screen 
         name="FaceRegistration" 
         component={FaceRegistrationScreen}
-        options={{ title: 'Face Login' }}
+        options={{ title: t('settings.faceLogin') }}
       />
       <SettingsStack.Screen 
         name="RegisterOwner" 
         component={RegisterOwnerScreen}
-        options={{ title: 'Đăng ký Owner' }}
+        options={{ title: t('settings.registerOwner') }}
+      />
+      <SettingsStack.Screen 
+        name="Support" 
+        component={SupportScreen}
+        options={{ title: t('settings.support') }}
       />
     </SettingsStack.Navigator>
   );
@@ -188,6 +209,7 @@ function SettingsStackScreen() {
  */
 export default function UserTabBar() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   
   return (
     <UserTab.Navigator
@@ -225,27 +247,27 @@ export default function UserTabBar() {
       <UserTab.Screen 
         name="HomeTab" 
         component={HomeStackScreen}
-        options={{ title: 'Trang chủ' }}
+        options={{ title: t('home.title') }}
       />
       <UserTab.Screen 
         name="FavoritesTab" 
         component={FavoritesStackScreen}
-        options={{ title: 'Yêu thích' }}
+        options={{ title: t('favorites.title') }}
       />
       <UserTab.Screen 
         name="ContractsTab" 
         component={ContractsStackScreen}
-        options={{ title: 'Hợp đồng' }}
+        options={{ title: t('contracts.title') }}
       />
       <UserTab.Screen 
         name="ChatTab" 
         component={ChatStackScreen}
-        options={{ title: 'Chat' }}
+        options={{ title: t('chat.title') }}
       />
       <UserTab.Screen 
         name="SettingsTab" 
         component={SettingsStackScreen}
-        options={{ title: 'Cài đặt' }}
+        options={{ title: t('settings.title') }}
       />
     </UserTab.Navigator>
   );

@@ -81,13 +81,13 @@ class ContractService {
 
   /**
    * Get contracts by boarding house ID (Owner only)
-   * Backend: GET /api/Contract/ByOwnerId
+   * Backend: GET /api/Contract/all/owner
    * Note: Filter by houseId on client-side since backend doesn't have HouseId in ContractResponse
    */
   async getContractsByHouse(houseId) {
     try {
       const authHeader = await this.getAuthHeader();
-      const url = `${this.apiUrl}/ByOwnerId`;
+      const url = `${this.apiUrl}/all/owner`;
       
       console.log('📡 Fetching contracts from:', url);
       console.log('🔑 Auth header:', authHeader.Authorization ? 'Present' : 'Missing');

@@ -12,9 +12,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { useLanguage } from '../contexts/LanguageContext';
 import ownerRequestService from '../services/ownerRequestService';
 
 export default function RegisterOwnerScreen({ navigation }) {
+  const { t } = useLanguage();
   const [reason, setReason] = useState('');
   const [imageUri, setImageUri] = useState(null);
   const [imageInfo, setImageInfo] = useState(null);
@@ -26,13 +28,13 @@ export default function RegisterOwnerScreen({ navigation }) {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'We need camera roll permissions to upload images.');
+        Alert.alert(t('ownerRegister.permissionDenied'), t('ownerRegister.permissionMessage'));
         return;
       }
 
       // Launch image picker
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -46,7 +48,7 @@ export default function RegisterOwnerScreen({ navigation }) {
       }
     } catch (error) {
       console.error('Error picking image:', error);
-      Alert.alert('Error', 'Failed to pick image');
+      Alert.alert(t('common.error'), t('ownerRegister.imageFailed'));
     }
   };
 
@@ -58,21 +60,36 @@ export default function RegisterOwnerScreen({ navigation }) {
   const handleSubmit = async () => {
     // Validate inputs
     if (!reason.trim()) {
-      Alert.alert('Validation Error', 'Vui lòng nhập lý do đăng ký.');
+      Alert.alert(t('ownerRegister.validationError'), t('ownerRegister.enterReason'));
       return;
     }
 
     if (!imageUri) {
-      Alert.alert('Validation Error', 'Vui lòng tải lên hình ảnh tài sản (CMND/CCCD hoặc giấy tờ liên quan).');
+      Alert.alert(t('ownerRegister.validationError'), t('ownerRegister.uploadRequired'));
       return;
     }
 
     try {
       setLoading(true);
 
-      // Prepare file info
-      const fileName = imageInfo?.fileName || `owner_asset_${Date.now()}.jpg`;
-      const fileType = imageInfo?.type || 'image/jpeg';
+      // Prepare file info - extract extension from URI
+      const uriParts = imageUri.split('.');
+      const fileExtension = uriParts[uriParts.length - 1].toLowerCase();
+      
+      // Generate proper filename and MIME type
+      const fileName = imageInfo?.fileName || `owner_asset_${Date.now()}.${fileExtension}`;
+      
+      // Map extension to MIME type
+      const mimeTypes = {
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'gif': 'image/gif',
+        'webp': 'image/webp',
+      };
+      const fileType = mimeTypes[fileExtension] || 'image/jpeg';
+
+      console.log('📤 Submitting with:', { fileName, fileType, imageUri });
 
       // Submit request
       await ownerRequestService.submitOwnerRequest({
@@ -84,18 +101,18 @@ export default function RegisterOwnerScreen({ navigation }) {
 
       // Success
       Alert.alert(
-        'Success',
-        'Đơn đăng ký Owner đã được gửi thành công! Vui lòng chờ Staff phê duyệt.',
+        t('common.success'),
+        t('ownerRegister.submitSuccess'),
         [
           {
-            text: 'OK',
+            text: t('common.ok'),
             onPress: () => navigation.goBack(),
           },
         ]
       );
     } catch (error) {
       console.error('Error submitting owner request:', error);
-      Alert.alert('Error', error.message || 'Không thể gửi đơn đăng ký. Vui lòng thử lại.');
+      Alert.alert(t('common.error'), error.message || t('ownerRegister.submitFailed'));
     } finally {
       setLoading(false);
     }
@@ -104,9 +121,9 @@ export default function RegisterOwnerScreen({ navigation }) {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>🏠 Đăng ký trở thành Owner</Text>
+        <Text style={styles.title}>🏠 {t('ownerRegister.title')}</Text>
         <Text style={styles.subtitle}>
-          Vui lòng điền đầy đủ thông tin để gửi đơn đăng ký. Staff sẽ xét duyệt đơn của bạn trong thời gian sớm nhất.
+          {t('ownerRegister.subtitle')}
         </Text>
       </View>
 
@@ -114,35 +131,35 @@ export default function RegisterOwnerScreen({ navigation }) {
         {/* Reason Input */}
         <View style={styles.inputGroup}>
           <Text style={styles.label}>
-            Vui lòng cho biết lý do bạn muốn trở thành Owner <Text style={styles.required}>*</Text>
+            {t('ownerRegister.reasonLabel')} <Text style={styles.required}>*</Text>
           </Text>
           <TextInput
             style={styles.textArea}
             value={reason}
             onChangeText={setReason}
-            placeholder="Tôi muốn đăng ký làm Owner để cho thuê phòng trọ/nhà trọ..."
+            placeholder={t('ownerRegister.reasonPlaceholder')}
             placeholderTextColor="#999"
             multiline
             numberOfLines={6}
             textAlignVertical="top"
           />
           <Text style={styles.helperText}>
-            Vui lòng mô tả chi tiết lý do và mục đích đăng ký trở thành Owner
+            {t('ownerRegister.reasonHelper')}
           </Text>
         </View>
 
         {/* Image Upload */}
         <View style={styles.inputGroup}>
           <Text style={styles.label}>
-            Hình ảnh xác minh (CMND/CCCD hoặc giấy tờ liên quan) <Text style={styles.required}>*</Text>
+            {t('ownerRegister.verificationImage')} <Text style={styles.required}>*</Text>
           </Text>
 
           {!imageUri ? (
             <TouchableOpacity style={styles.uploadBox} onPress={pickImage}>
               <Ionicons name="cloud-upload-outline" size={48} color="#999" />
-              <Text style={styles.uploadText}>Tải lên hình ảnh</Text>
-              <Text style={styles.uploadSubtext}>hoặc chạm để chọn từ thư viện</Text>
-              <Text style={styles.uploadHint}>PNG, JPG, GIF tối đa 5MB</Text>
+              <Text style={styles.uploadText}>{t('ownerRegister.uploadImage')}</Text>
+              <Text style={styles.uploadSubtext}>{t('ownerRegister.uploadSubtext')}</Text>
+              <Text style={styles.uploadHint}>{t('ownerRegister.uploadHint')}</Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.imagePreviewContainer}>
@@ -153,14 +170,14 @@ export default function RegisterOwnerScreen({ navigation }) {
               <View style={styles.imageInfo}>
                 <Ionicons name="checkmark-circle" size={16} color="#34C759" />
                 <Text style={styles.imageInfoText} numberOfLines={1}>
-                  {imageInfo?.fileName || 'Image selected'}
+                  {imageInfo?.fileName || t('ownerRegister.imageSelected')}
                 </Text>
               </View>
             </View>
           )}
 
           <Text style={styles.helperText}>
-            Vui lòng tải lên hình ảnh CMND/CCCD hoặc giấy tờ chứng minh quyền sở hữu tài sản
+            {t('ownerRegister.documentHelper')}
           </Text>
         </View>
 
@@ -175,7 +192,7 @@ export default function RegisterOwnerScreen({ navigation }) {
               <ActivityIndicator color="#FFF" />
             ) : (
               <>
-                <Text style={styles.submitButtonText}>Gửi đơn đăng ký</Text>
+                <Text style={styles.submitButtonText}>{t('ownerRegister.submitBtn')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -185,7 +202,7 @@ export default function RegisterOwnerScreen({ navigation }) {
             onPress={() => navigation.goBack()}
             disabled={loading}
           >
-            <Text style={styles.cancelButtonText}>Hủy</Text>
+            <Text style={styles.cancelButtonText}>{t('ownerRegister.cancelBtn')}</Text>
           </TouchableOpacity>
         </View>
       </View>

@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../contexts/LanguageContext';
 import contractService from '../../services/contractService';
 
 /**
@@ -26,6 +27,7 @@ import contractService from '../../services/contractService';
  * - serviceInfors[] (services with name and price)
  */
 export default function ContractDetailModal({ visible, onClose, contract, contractId }) {
+  const { t } = useLanguage();
   const [contractData, setContractData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -48,6 +50,25 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
       console.log('📡 Fetching contract details for ID:', id);
       const data = await contractService.getById(id);
       console.log('✅ Contract data received:', data);
+      
+      // Log identity profiles and CCCD images for debugging
+      if (data.identityProfiles || data.IdentityProfiles) {
+        const profiles = data.identityProfiles || data.IdentityProfiles;
+        console.log('👥 Identity Profiles count:', profiles.length);
+        profiles.forEach((profile, idx) => {
+          console.log(`Profile ${idx} full object:`, profile);
+          console.log(`Profile ${idx} CCCD check:`, {
+            name: profile.fullName || profile.FullName,
+            citizenIdFront: profile.citizenIdFront,
+            CitizenIdFront: profile.CitizenIdFront,
+            citizenIdBack: profile.citizenIdBack,
+            CitizenIdBack: profile.CitizenIdBack,
+            // Check all possible field name variations
+            allKeys: Object.keys(profile).filter(key => key.toLowerCase().includes('citizen')),
+          });
+        });
+      }
+      
       setContractData(data);
     } catch (err) {
       console.error('❌ Error fetching contract:', err);
@@ -117,22 +138,34 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
       case 0:
       case 'Pending':
       case 'pending':
-        return 'Chờ duyệt';
+        return t('contracts.status.pending');
       case 1:
       case 'Active':
       case 'active':
-        return 'Đang hoạt động';
+        return t('contracts.status.active');
       case 2:
       case 'Expired':
       case 'expired':
-        return 'Hết hạn';
+        return t('contracts.status.expired');
       case 3:
       case 'Cancelled':
       case 'cancelled':
-        return 'Đã hủy';
+        return t('contracts.status.cancelled');
       default:
-        return status || 'Không xác định';
+        return status || t('contracts.status.unknown');
     }
+  };
+
+  const getGenderText = (gender) => {
+    // Handle both numeric and string values
+    if (gender === 0 || gender === '0' || gender === 'male' || gender === 'Male') {
+      return t('profile.male');
+    } else if (gender === 1 || gender === '1' || gender === 'female' || gender === 'Female') {
+      return t('profile.female');
+    } else if (gender === 2 || gender === '2' || gender === 'other' || gender === 'Other') {
+      return t('profile.other');
+    }
+    return gender || '';
   };
 
   // Use fetched data or fallback to passed contract
@@ -147,14 +180,14 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.header}>
-              <Text style={styles.title}>Chi tiết hợp đồng</Text>
+              <Text style={styles.title}>{t('contracts.detail.title')}</Text>
               <TouchableOpacity onPress={onClose}>
                 <Ionicons name="close" size={28} color="#333" />
               </TouchableOpacity>
             </View>
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#007AFF" />
-              <Text style={styles.loadingText}>Đang tải...</Text>
+              <Text style={styles.loadingText}>{t('common.loading')}</Text>
             </View>
           </View>
         </View>
@@ -169,7 +202,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.header}>
-              <Text style={styles.title}>Chi tiết hợp đồng</Text>
+              <Text style={styles.title}>{t('contracts.detail.title')}</Text>
               <TouchableOpacity onPress={onClose}>
                 <Ionicons name="close" size={28} color="#333" />
               </TouchableOpacity>
@@ -178,7 +211,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
               <Ionicons name="alert-circle" size={60} color="#FF3B30" />
               <Text style={styles.errorText}>{error}</Text>
               <TouchableOpacity style={styles.retryButton} onPress={fetchContractDetails}>
-                <Text style={styles.retryButtonText}>Thử lại</Text>
+                <Text style={styles.retryButtonText}>{t('owner.rentalPosts.retry')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -229,7 +262,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
         <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Chi tiết hợp đồng</Text>
+            <Text style={styles.title}>{t('contracts.detail.title')}</Text>
             <TouchableOpacity onPress={onClose}>
               <Ionicons name="close" size={28} color="#333" />
             </TouchableOpacity>
@@ -244,44 +277,44 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
             {/* Basic Contract Information */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>
-                <Ionicons name="document-text-outline" size={18} color="#007AFF" /> Thông tin hợp đồng
+                <Ionicons name="document-text-outline" size={18} color="#007AFF" /> {t('contracts.detail.contractInfo')}
               </Text>
               
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Ngày bắt đầu:</Text>
+                <Text style={styles.label}>{t('profile.dateOfBirth')}:</Text>
                 <Text style={styles.value}>{formatDate(checkinDate)}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Ngày kết thúc:</Text>
+                <Text style={styles.label}>{t('contracts.detail.dateRange')}:</Text>
                 <Text style={styles.value}>{formatDate(checkoutDate)}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Giá phòng:</Text>
-                <Text style={[styles.value, styles.priceText]}>{formatPrice(roomPrice)}/tháng</Text>
+                <Text style={styles.label}>{t('contracts.monthlyRent')}:</Text>
+                <Text style={[styles.value, styles.priceText]}>{formatPrice(roomPrice)}/{t('common.month')}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Tiền đặt cọc:</Text>
+                <Text style={styles.label}>{t('contracts.deposit')}:</Text>
                 <Text style={[styles.value, styles.priceText]}>{formatPrice(depositAmount)}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Số người ở:</Text>
-                <Text style={styles.value}>{numberOfOccupants} người</Text>
+                <Text style={styles.label}>{t('contracts.detail.occupants')}:</Text>
+                <Text style={styles.value}>{numberOfOccupants} {t('contracts.detail.people')}</Text>
               </View>
 
               {notes && (
                 <View style={styles.notesBox}>
-                  <Text style={styles.notesLabel}>Ghi chú:</Text>
+                  <Text style={styles.notesLabel}>{t('contracts.notes')}:</Text>
                   <Text style={styles.notesText}>{notes}</Text>
                 </View>
               )}
 
               {reason && (
                 <View style={[styles.notesBox, styles.reasonBox]}>
-                  <Text style={styles.notesLabel}>Lý do hủy:</Text>
+                  <Text style={styles.notesLabel}>{t('contracts.detail.reason')}:</Text>
                   <Text style={[styles.notesText, styles.errorText]}>{reason}</Text>
                 </View>
               )}
@@ -291,7 +324,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
             {identityProfiles.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>
-                  <Ionicons name="people-outline" size={18} color="#007AFF" /> Thông tin người thuê ({identityProfiles.length})
+                  <Ionicons name="people-outline" size={18} color="#007AFF" /> {t('contracts.tenantInfo')} ({identityProfiles.length})
                 </Text>
                 
                 {identityProfiles.map((profile, index) => (
@@ -312,7 +345,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                           {profile.fullName || profile.FullName || 'N/A'}
                         </Text>
                         <Text style={styles.profileGender}>
-                          {profile.gender || profile.Gender || ''}
+                          {getGenderText(profile.gender || profile.Gender)}
                         </Text>
                       </View>
                     </View>
@@ -320,7 +353,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                     <View style={styles.profileDetails}>
                       <View style={styles.profileRow}>
                         <Ionicons name="card-outline" size={16} color="#666" />
-                        <Text style={styles.profileLabel}>CCCD:</Text>
+                        <Text style={styles.profileLabel}>{t('profile.citizenId')}:</Text>
                         <Text style={styles.profileValue}>
                           {profile.citizenIdNumber || profile.CitizenIdNumber || 'N/A'}
                         </Text>
@@ -328,7 +361,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       
                       <View style={styles.profileRow}>
                         <Ionicons name="calendar-outline" size={16} color="#666" />
-                        <Text style={styles.profileLabel}>Ngày cấp:</Text>
+                        <Text style={styles.profileLabel}>{t('profile.citizenIdIssuedDate')}:</Text>
                         <Text style={styles.profileValue}>
                           {formatDate(profile.citizenIdIssuedDate || profile.CitizenIdIssuedDate)}
                         </Text>
@@ -336,7 +369,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       
                       <View style={styles.profileRow}>
                         <Ionicons name="location-outline" size={16} color="#666" />
-                        <Text style={styles.profileLabel}>Nơi cấp:</Text>
+                        <Text style={styles.profileLabel}>{t('profile.citizenIdIssuedPlace')}:</Text>
                         <Text style={styles.profileValue}>
                           {profile.citizenIdIssuedPlace || profile.CitizenIdIssuedPlace || 'N/A'}
                         </Text>
@@ -344,9 +377,9 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       
                       <View style={styles.profileRow}>
                         <Ionicons name="call-outline" size={16} color="#666" />
-                        <Text style={styles.profileLabel}>SĐT:</Text>
+                        <Text style={styles.profileLabel}>{t('profile.phone')}:</Text>
                         <Text style={styles.profileValue}>
-                          {profile.phoneNumber || profile.PhoneNumber || 'N/A'}
+                          {profile.phoneNumber || profile.PhoneNumber || profile.phone || profile.Phone || 'N/A'}
                         </Text>
                       </View>
                       
@@ -361,7 +394,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       {(profile.address || profile.Address) && (
                         <View style={styles.profileRow}>
                           <Ionicons name="home-outline" size={16} color="#666" />
-                          <Text style={styles.profileLabel}>Địa chỉ:</Text>
+                          <Text style={styles.profileLabel}>{t('profile.address')}:</Text>
                           <Text style={styles.profileValue}>
                             {profile.address || profile.Address}
                           </Text>
@@ -371,13 +404,46 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       {(profile.temporaryResidence || profile.TemporaryResidence) && (
                         <View style={styles.profileRow}>
                           <Ionicons name="navigate-outline" size={16} color="#666" />
-                          <Text style={styles.profileLabel}>Tạm trú:</Text>
+                          <Text style={styles.profileLabel}>{t('profile.temporaryResidence')}:</Text>
                           <Text style={styles.profileValue}>
                             {profile.temporaryResidence || profile.TemporaryResidence}
                           </Text>
                         </View>
                       )}
                     </View>
+                    
+                    {/* Citizen ID Images */}
+                    {((profile.citizenIdFront || profile.CitizenIdFront) || (profile.citizenIdBack || profile.CitizenIdBack)) && (
+                      <View style={styles.idImagesContainer}>
+                        <Text style={styles.idImagesTitle}>
+                          <Ionicons name="card-outline" size={16} color="#007AFF" /> {t('profile.citizenIdImages')}
+                        </Text>
+                        
+                        <View style={styles.idImagesRow}>
+                          {(profile.citizenIdFront || profile.CitizenIdFront) && (
+                            <View style={styles.idImageBox}>
+                              <Text style={styles.idImageLabel}>{t('profile.citizenIdFront')}</Text>
+                              <Image 
+                                source={{ uri: profile.citizenIdFront || profile.CitizenIdFront }} 
+                                style={styles.idImage}
+                                resizeMode="cover"
+                              />
+                            </View>
+                          )}
+                          
+                          {(profile.citizenIdBack || profile.CitizenIdBack) && (
+                            <View style={styles.idImageBox}>
+                              <Text style={styles.idImageLabel}>{t('profile.citizenIdBack')}</Text>
+                              <Image 
+                                source={{ uri: profile.citizenIdBack || profile.CitizenIdBack }} 
+                                style={styles.idImage}
+                                resizeMode="cover"
+                              />
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    )}
                   </View>
                 ))}
               </View>
@@ -387,7 +453,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
             {serviceInfors.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>
-                  <Ionicons name="construct-outline" size={18} color="#007AFF" /> Dịch vụ
+                  <Ionicons name="construct-outline" size={18} color="#007AFF" /> {t('contracts.services')}
                 </Text>
                 
                 {serviceInfors.map((service, index) => (
@@ -407,7 +473,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
             {(electricityReading || waterReading) && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>
-                  <Ionicons name="speedometer-outline" size={18} color="#007AFF" /> Chỉ số điện nước ban đầu
+                  <Ionicons name="speedometer-outline" size={18} color="#007AFF" /> {t('contracts.detail.utilityInfo')}
                 </Text>
                 
                 {electricityReading && (
@@ -416,13 +482,13 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       <Ionicons name="flash" size={24} color="#FFB800" />
                     </View>
                     <View style={styles.utilityInfo}>
-                      <Text style={styles.utilityLabel}>Điện</Text>
+                      <Text style={styles.utilityLabel}>{t('contracts.electricityReading')}</Text>
                       <View style={styles.utilityDetails}>
                         <Text style={styles.utilityValue}>
-                          Chỉ số: {electricityReading.previousIndex || electricityReading.PreviousIndex || 0} → {electricityReading.currentIndex || electricityReading.CurrentIndex || 0} kWh
+                          {t('contracts.detail.utilityInfo')}: {electricityReading.previousIndex || electricityReading.PreviousIndex || 0} → {electricityReading.currentIndex || electricityReading.CurrentIndex || 0} kWh
                         </Text>
                         <Text style={styles.utilityPrice}>
-                          Đơn giá: {formatPrice(electricityReading.price || electricityReading.Price)}/kWh
+                          {t('owner.rentalPosts.pricePerUnit')}: {formatPrice(electricityReading.price || electricityReading.Price)}/kWh
                         </Text>
                       </View>
                     </View>
@@ -435,13 +501,13 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                       <Ionicons name="water" size={24} color="#007AFF" />
                     </View>
                     <View style={styles.utilityInfo}>
-                      <Text style={styles.utilityLabel}>Nước</Text>
+                      <Text style={styles.utilityLabel}>{t('contracts.waterReading')}</Text>
                       <View style={styles.utilityDetails}>
                         <Text style={styles.utilityValue}>
-                          Chỉ số: {waterReading.previousIndex || waterReading.PreviousIndex || 0} → {waterReading.currentIndex || waterReading.CurrentIndex || 0} m³
+                          {t('contracts.detail.utilityInfo')}: {waterReading.previousIndex || waterReading.PreviousIndex || 0} → {waterReading.currentIndex || waterReading.CurrentIndex || 0} m³
                         </Text>
                         <Text style={styles.utilityPrice}>
-                          Đơn giá: {formatPrice(waterReading.price || waterReading.Price)}/m³
+                          {t('owner.rentalPosts.pricePerUnit')}: {formatPrice(waterReading.price || waterReading.Price)}/m³
                         </Text>
                       </View>
                     </View>
@@ -453,22 +519,22 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
             {/* Timeline */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>
-                <Ionicons name="time-outline" size={18} color="#007AFF" /> Lịch sử
+                <Ionicons name="time-outline" size={18} color="#007AFF" /> {t('owner.rentalPosts.history')}
               </Text>
               
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Ngày tạo:</Text>
+                <Text style={styles.label}>{t('contracts.detail.createdAt')}:</Text>
                 <Text style={styles.value}>{formatDateTime(createdAt)}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text style={styles.label}>Cập nhật lần cuối:</Text>
+                <Text style={styles.label}>{t('contracts.detail.updatedAt')}:</Text>
                 <Text style={styles.value}>{formatDateTime(updatedAt)}</Text>
               </View>
 
               {canceledAt && new Date(canceledAt).getFullYear() > 1 && (
                 <View style={styles.infoRow}>
-                  <Text style={styles.label}>Ngày hủy:</Text>
+                  <Text style={styles.label}>{t('contracts.detail.cancelledAt')}:</Text>
                   <Text style={[styles.value, styles.errorText]}>{formatDateTime(canceledAt)}</Text>
                 </View>
               )}
@@ -477,13 +543,13 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
             {/* Signatures - AT THE END */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>
-                <Ionicons name="pencil-outline" size={18} color="#007AFF" /> Chữ ký
+                <Ionicons name="pencil-outline" size={18} color="#007AFF" /> {t('contracts.signatures')}
               </Text>
               
               <View style={styles.signatureContainer}>
                 {/* Owner Signature */}
                 <View style={styles.signatureBox}>
-                  <Text style={styles.signatureLabel}>Chữ ký chủ nhà</Text>
+                  <Text style={styles.signatureLabel}>{t('contracts.ownerSignature')}</Text>
                   {ownerSignature ? (
                     <>
                       <Image 
@@ -492,20 +558,20 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                         resizeMode="contain"
                       />
                       <Text style={styles.signatureDate}>
-                        Ký ngày: {formatDateTime(ownerSignedAt)}
+                        {t('contracts.signedAt')}: {formatDateTime(ownerSignedAt)}
                       </Text>
                     </>
                   ) : (
                     <View style={styles.noSignature}>
                       <Ionicons name="close-circle-outline" size={40} color="#DDD" />
-                      <Text style={styles.noSignatureText}>Chưa ký</Text>
+                      <Text style={styles.noSignatureText}>{t('contracts.notSigned')}</Text>
                     </View>
                   )}
                 </View>
 
                 {/* Tenant Signature */}
                 <View style={styles.signatureBox}>
-                  <Text style={styles.signatureLabel}>Chữ ký người thuê</Text>
+                  <Text style={styles.signatureLabel}>{t('contracts.tenantSignature')}</Text>
                   {tenantSignature ? (
                     <>
                       <Image 
@@ -514,13 +580,13 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
                         resizeMode="contain"
                       />
                       <Text style={styles.signatureDate}>
-                        Ký ngày: {formatDateTime(tenantSignedAt)}
+                        {t('contracts.signedAt')}: {formatDateTime(tenantSignedAt)}
                       </Text>
                     </>
                   ) : (
                     <View style={styles.noSignature}>
                       <Ionicons name="close-circle-outline" size={40} color="#DDD" />
-                      <Text style={styles.noSignatureText}>Chưa ký</Text>
+                      <Text style={styles.noSignatureText}>{t('contracts.notSigned')}</Text>
                     </View>
                   )}
                 </View>
@@ -534,7 +600,7 @@ export default function ContractDetailModal({ visible, onClose, contract, contra
           {/* Footer */}
           <View style={styles.footer}>
             <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-              <Text style={styles.closeButtonText}>Đóng</Text>
+              <Text style={styles.closeButtonText}>{t('common.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -814,6 +880,40 @@ const styles = StyleSheet.create({
     borderColor: '#EEE',
     borderRadius: 5,
     backgroundColor: '#FFF',
+  },
+  // ID Images Styles
+  idImagesContainer: {
+    marginTop: 15,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: '#EEE',
+  },
+  idImagesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+    marginBottom: 10,
+  },
+  idImagesRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  idImageBox: {
+    flex: 1,
+  },
+  idImageLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 5,
+    textAlign: 'center',
+  },
+  idImage: {
+    width: '100%',
+    height: 120,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#DDD',
+    backgroundColor: '#F5F5F5',
   },
   signatureDate: {
     fontSize: 11,

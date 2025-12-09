@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLanguage } from '../contexts/LanguageContext';
 
 // Screens
 import OwnerDashboardScreen from '../screens/OwnerDashboardScreen';
@@ -32,6 +33,7 @@ const SettingsStack = createNativeStackNavigator();
 
 // Dashboard Stack Navigator
 function DashboardStackScreen() {
+  const { t } = useLanguage();
   return (
     <DashboardStack.Navigator 
       screenOptions={{ 
@@ -42,12 +44,12 @@ function DashboardStackScreen() {
       <DashboardStack.Screen 
         name="DashboardScreen" 
         component={OwnerDashboardScreen}
-        options={{ title: 'Tổng quan' }}
+        options={{ title: t('owner.dashboard') }}
       />
       <DashboardStack.Screen 
         name="Contracts" 
         component={ContractsScreen}
-        options={{ title: 'Contracts' }}
+        options={{ title: t('owner.contracts') }}
       />
     </DashboardStack.Navigator>
   );
@@ -55,6 +57,7 @@ function DashboardStackScreen() {
 
 // Properties Stack Navigator
 function PropertiesStackScreen() {
+  const { t } = useLanguage();
   return (
     <PropertiesStack.Navigator 
       screenOptions={{ 
@@ -65,27 +68,27 @@ function PropertiesStackScreen() {
       <PropertiesStack.Screen 
         name="MyBoardingHousesScreen" 
         component={MyBoardingHousesScreen}
-        options={{ title: 'Nhà trọ' }}
+        options={{ title: t('owner.houses') }}
       />
       <PropertiesStack.Screen 
         name="CreateBoardingHouse" 
         component={CreateBoardingHouseScreen}
-        options={{ title: 'Create New House' }}
+        options={{ title: t('owner.createHouse') }}
       />
       <PropertiesStack.Screen 
         name="EditBoardingHouse" 
         component={EditBoardingHouseScreen}
-        options={{ title: 'Edit House' }}
+        options={{ title: t('owner.editHouse') }}
       />
       <PropertiesStack.Screen 
         name="BoardingHouseDetail" 
         component={BoardingHouseDetailScreen}
-        options={{ title: 'House Details' }}
+        options={{ title: t('home.houseDetails') }}
       />
       <PropertiesStack.Screen 
         name="ManageRooms" 
         component={ManageRoomsScreen}
-        options={{ title: 'Manage Rooms' }}
+        options={{ title: t('owner.manageRooms') }}
       />
     </PropertiesStack.Navigator>
   );
@@ -93,6 +96,7 @@ function PropertiesStackScreen() {
 
 // Posts Stack Navigator
 function PostsStackScreen() {
+  const { t } = useLanguage();
   return (
     <PostsStack.Navigator 
       screenOptions={{ 
@@ -103,22 +107,22 @@ function PostsStackScreen() {
       <PostsStack.Screen 
         name="MyPostsScreen" 
         component={MyPostsScreen}
-        options={{ title: 'Bài đăng' }}
+        options={{ title: t('owner.posts') }}
       />
       <PostsStack.Screen 
         name="CreatePost" 
         component={CreatePostScreen}
-        options={{ title: 'Create Post' }}
+        options={{ title: t('owner.createPost') }}
       />
       <PostsStack.Screen 
         name="EditPost" 
         component={EditPostScreen}
-        options={{ title: 'Edit Post' }}
+        options={{ title: t('owner.editPost') }}
       />
       <PostsStack.Screen 
         name="RentalPostDetail" 
         component={RentalPostDetailScreen}
-        options={{ title: 'Chi tiết bài đăng' }}
+        options={{ title: t('home.postDetails') }}
       />
     </PostsStack.Navigator>
   );
@@ -126,6 +130,7 @@ function PostsStackScreen() {
 
 // Chat Stack Navigator
 function ChatStackScreen() {
+  const { t } = useLanguage();
   return (
     <ChatStack.Navigator 
       screenOptions={{ 
@@ -136,12 +141,15 @@ function ChatStackScreen() {
       <ChatStack.Screen 
         name="ChatListScreen" 
         component={ChatListScreen}
-        options={{ title: 'Tin nhắn' }}
+        options={{ title: t('chat.title') }}
       />
       <ChatStack.Screen 
         name="ChatDetail" 
         component={ChatDetailScreen}
-        options={{ title: 'Chat' }}
+        options={{ 
+          title: t('chat.title'),
+          tabBarStyle: { display: 'none' }
+        }}
       />
     </ChatStack.Navigator>
   );
@@ -149,6 +157,7 @@ function ChatStackScreen() {
 
 // Settings Stack Navigator
 function SettingsStackScreen() {
+  const { t } = useLanguage();
   return (
     <SettingsStack.Navigator 
       screenOptions={{ 
@@ -159,22 +168,22 @@ function SettingsStackScreen() {
       <SettingsStack.Screen 
         name="SettingsScreen" 
         component={SettingsScreen}
-        options={{ title: 'Cài đặt' }}
+        options={{ title: t('settings.title') }}
       />
       <SettingsStack.Screen 
         name="Profile" 
         component={ProfileScreen}
-        options={{ title: 'Personal Information' }}
+        options={{ title: t('settings.personalInfo') }}
       />
       <SettingsStack.Screen 
         name="ChangePassword" 
         component={ChangePasswordScreen}
-        options={{ title: 'Change Password' }}
+        options={{ title: t('settings.changePassword') }}
       />
       <SettingsStack.Screen 
         name="FaceRegistration" 
         component={FaceRegistrationScreen}
-        options={{ title: 'Face Login' }}
+        options={{ title: t('settings.faceLogin') }}
       />
     </SettingsStack.Navigator>
   );
@@ -186,6 +195,7 @@ function SettingsStackScreen() {
  */
 export default function OwnerTabBar() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   
   return (
     <OwnerTab.Navigator
@@ -223,27 +233,27 @@ export default function OwnerTabBar() {
       <OwnerTab.Screen 
         name="DashboardTab" 
         component={DashboardStackScreen}
-        options={{ title: 'Dashboard' }}
+        options={{ title: t('owner.dashboard') }}
       />
       <OwnerTab.Screen 
         name="PropertiesTab" 
         component={PropertiesStackScreen}
-        options={{ title: 'Houses' }}
+        options={{ title: t('owner.houses') }}
       />
       <OwnerTab.Screen 
         name="PostsTab" 
         component={PostsStackScreen}
-        options={{ title: 'Posts' }}
+        options={{ title: t('owner.posts') }}
       />
       <OwnerTab.Screen 
         name="ChatTab" 
         component={ChatStackScreen}
-        options={{ title: 'Chat' }}
+        options={{ title: t('chat.title') }}
       />
       <OwnerTab.Screen 
         name="SettingsTab" 
         component={SettingsStackScreen}
-        options={{ title: 'Settings' }}
+        options={{ title: t('settings.title') }}
       />
     </OwnerTab.Navigator>
   );

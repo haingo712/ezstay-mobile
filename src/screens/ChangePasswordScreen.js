@@ -10,8 +10,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function ChangePasswordScreen({ navigation }) {
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -26,17 +28,17 @@ export default function ChangePasswordScreen({ navigation }) {
   const handleChangePassword = async () => {
     // Validation
     if (!formData.currentPassword || !formData.newPassword || !formData.confirmPassword) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t('common.error'), t('changePassword.fillAllFields'));
       return;
     }
 
     if (formData.newPassword.length < 6) {
-      Alert.alert('Error', 'New password must be at least 6 characters');
+      Alert.alert(t('common.error'), t('changePassword.passwordTooShort'));
       return;
     }
 
     if (formData.newPassword !== formData.confirmPassword) {
-      Alert.alert('Error', 'New passwords do not match');
+      Alert.alert(t('common.error'), t('changePassword.passwordsNotMatch'));
       return;
     }
 
@@ -47,18 +49,18 @@ export default function ChangePasswordScreen({ navigation }) {
       // await authService.changePassword(formData);
       
       Alert.alert(
-        'Success',
-        'Password changed successfully',
+        t('common.success'),
+        t('changePassword.success'),
         [
           {
-            text: 'OK',
+            text: t('common.ok'),
             onPress: () => navigation.goBack(),
           },
         ]
       );
     } catch (error) {
       console.error('Error changing password:', error);
-      Alert.alert('Error', error.message || 'Unable to change password');
+      Alert.alert(t('common.error'), error.message || t('changePassword.failed'));
     } finally {
       setLoading(false);
     }
@@ -73,7 +75,7 @@ export default function ChangePasswordScreen({ navigation }) {
           value={formData[field]}
           onChangeText={(value) => setFormData({ ...formData, [field]: value })}
           secureTextEntry={!show}
-          placeholder={`Enter ${label.toLowerCase()}`}
+          placeholder={field === 'currentPassword' ? t('changePassword.enterCurrentPassword') : field === 'newPassword' ? t('changePassword.enterNewPassword') : t('changePassword.confirmNewPassword')}
           placeholderTextColor="#9ca3af"
         />
         <TouchableOpacity
@@ -94,29 +96,29 @@ export default function ChangePasswordScreen({ navigation }) {
     <ScrollView style={styles.container}>
       <View style={styles.header}>
         <Ionicons name="lock-closed" size={60} color="#3b82f6" />
-        <Text style={styles.title}>Change Password</Text>
+        <Text style={styles.title}>{t('changePassword.title')}</Text>
         <Text style={styles.subtitle}>
-          Please enter your current password and new password
+          {t('changePassword.subtitle')}
         </Text>
       </View>
 
       <View style={styles.form}>
         {renderPasswordField(
-          'Current Password',
+          t('changePassword.currentPassword'),
           'currentPassword',
           showCurrentPassword,
           () => setShowCurrentPassword(!showCurrentPassword)
         )}
 
         {renderPasswordField(
-          'New Password',
+          t('changePassword.newPassword'),
           'newPassword',
           showNewPassword,
           () => setShowNewPassword(!showNewPassword)
         )}
 
         {renderPasswordField(
-          'Confirm New Password',
+          t('changePassword.confirmPassword'),
           'confirmPassword',
           showConfirmPassword,
           () => setShowConfirmPassword(!showConfirmPassword)
@@ -125,7 +127,7 @@ export default function ChangePasswordScreen({ navigation }) {
         <View style={styles.passwordHint}>
           <Ionicons name="information-circle-outline" size={16} color="#6b7280" />
           <Text style={styles.hintText}>
-            Password must be at least 6 characters
+            {t('changePassword.passwordTooShort')}
           </Text>
         </View>
 
@@ -139,7 +141,7 @@ export default function ChangePasswordScreen({ navigation }) {
           ) : (
             <>
               <Ionicons name="checkmark-circle" size={20} color="#fff" />
-              <Text style={styles.submitButtonText}>Change Password</Text>
+              <Text style={styles.submitButtonText}>{t('changePassword.changeBtn')}</Text>
             </>
           )}
         </TouchableOpacity>

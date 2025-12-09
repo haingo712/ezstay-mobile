@@ -70,6 +70,11 @@ class ChatService {
         console.error('🔍 Make sure you are logged in with correct account');
       }
       
+      if (error.response?.status === 404) {
+        console.log('📭 No conversations found - returning empty array');
+        return [];
+      }
+      
       throw error;
     }
   }
