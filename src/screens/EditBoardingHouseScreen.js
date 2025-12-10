@@ -166,27 +166,6 @@ export default function EditBoardingHouseScreen({ route, navigation }) {
       Alert.alert('Error', 'Please add at least one image');
       return;
     }
-    
-    // ⚠️ CRITICAL: Backend limitation - requires at least one NEW image when updating
-    // Otherwise all existing images will be deleted
-    const hasNewImages = images.some(uri => uri.startsWith('file://') || uri.startsWith('content://'));
-    if (!hasNewImages) {
-      Alert.alert(
-        'Backend Requirement',
-        'Due to backend limitations, you must add at least ONE NEW image when updating.\n\nExisting images will be replaced. Do you want to continue?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { 
-            text: 'Add New Image', 
-            onPress: () => {
-              // Auto-open image picker
-              pickImages();
-            }
-          }
-        ]
-      );
-      return;
-    }
 
     try {
       setLoading(true);
@@ -207,8 +186,8 @@ export default function EditBoardingHouseScreen({ route, navigation }) {
         communeId: updatedHouse.communeId,
         description: updatedHouse.description,
         totalImages: images.length,
+        existingImages: images.filter(uri => uri.startsWith('http')).length,
         newImages: images.filter(uri => uri.startsWith('file://') || uri.startsWith('content://')).length,
-        existingImages: images.filter(uri => uri.startsWith('http')).length
       });
 
       await boardingHouseService.update(house.id, updatedHouse);

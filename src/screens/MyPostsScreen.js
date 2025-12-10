@@ -113,20 +113,33 @@ export default function MyPostsScreen({ navigation }) {
           <View style={styles.detailRow}>
             <Ionicons name="location-outline" size={14} color="#666" />
             <Text style={styles.detailText} numberOfLines={1}>
-              {item.address || 'No address'}
+              {item.address || 'N/A'}
             </Text>
           </View>
 
           <View style={styles.detailRow}>
             <Ionicons name="home-outline" size={14} color="#666" />
             <Text style={styles.detailText} numberOfLines={1}>
-              {item.houseName || 'No house name'}
+              {item.houseName || 'N/A'}
             </Text>
           </View>
 
+          {item.roomName && (
+            <View style={styles.detailRow}>
+              <Ionicons name="bed-outline" size={14} color="#666" />
+              <Text style={styles.detailText} numberOfLines={1}>
+                {item.roomName}
+              </Text>
+            </View>
+          )}
+
           <View style={styles.priceRow}>
-            <Text style={styles.price}>{formatPrice(item.price)}</Text>
-            <Text style={styles.area}>{item.area}m²</Text>
+            <Text style={styles.price}>
+              {item.price > 0 ? formatPrice(item.price) : 'N/A'}
+            </Text>
+            <Text style={styles.area}>
+              {item.area > 0 ? `${item.area}m²` : 'N/A'}
+            </Text>
           </View>
 
           <Text style={styles.dateText}>

@@ -54,16 +54,39 @@ class RentalPostService {
     const boardingHouse = post.boardingHouse || post.BoardingHouse || {};
     const location = boardingHouse.location || boardingHouse.Location || {};
 
-    // Get price - check root level first (backend often returns flat structure)
-    const price = post.price || post.Price || room.price || room.Price || 0;
+    // Get price - check multiple sources
+    const price = post.price ?? post.Price ?? 
+                  post.roomPrice ?? post.RoomPrice ?? 
+                  room.price ?? room.Price ?? 
+                  room.roomPrice ?? room.RoomPrice ?? 0;
     
-    // Get area - check root level first
-    const area = post.area || post.Area || room.area || room.Area || 0;
+    // Get area - check multiple sources
+    const area = post.area ?? post.Area ?? 
+                 post.roomArea ?? post.RoomArea ?? 
+                 room.area ?? room.Area ?? 
+                 room.roomArea ?? room.RoomArea ?? 0;
 
-    // Get address - check root level first, then nested objects
-    const address = post.address || post.Address ||
-                   location.fullAddress || location.FullAddress || 
-                   boardingHouse.houseName || boardingHouse.HouseName || 'N/A';
+    // Get house name - check multiple sources
+    const houseName = post.houseName ?? post.HouseName ?? 
+                      post.boardingHouseName ?? post.BoardingHouseName ??
+                      boardingHouse.houseName ?? boardingHouse.HouseName ??
+                      boardingHouse.name ?? boardingHouse.Name ?? null;
+
+    // Get address - check multiple sources
+    const address = post.address ?? post.Address ??
+                   post.fullAddress ?? post.FullAddress ??
+                   location.fullAddress ?? location.FullAddress ?? 
+                   location.address ?? location.Address ??
+                   boardingHouse.address ?? boardingHouse.Address ?? null;
+
+    // Get room name
+    const roomName = post.roomName ?? post.RoomName ?? 
+                     room.roomName ?? room.RoomName ?? 
+                     room.name ?? room.Name ?? null;
+
+    // Get contact phone
+    const contactPhone = post.contactPhone ?? post.ContactPhone ?? 
+                         post.phone ?? post.Phone ?? null;
 
     const normalized = {
       id: post.id || post.Id,
@@ -71,12 +94,12 @@ class RentalPostService {
       authorId: post.authorId || post.AuthorId,
       boardingHouseId: post.boardingHouseId || post.BoardingHouseId,
       authorName: post.authorName || post.AuthorName || 'Unknown',
-      roomName: post.roomName || post.RoomName || room.roomName || room.RoomName || 'N/A',
-      houseName: post.houseName || post.HouseName || boardingHouse.houseName || boardingHouse.HouseName || 'N/A',
+      roomName: roomName,
+      houseName: houseName,
       title: post.title || post.Title || 'Untitled',
       content: post.content || post.Content || '',
       description: post.content || post.Content || post.description || 'No description available',
-      contactPhone: post.contactPhone || post.ContactPhone || 'N/A',
+      contactPhone: contactPhone,
       imageUrls: imageUrls,
       price: price,
       area: area,
@@ -490,6 +513,8 @@ class RentalPostService {
 
   /**
    * Get posts by author (My Posts for Owner)
+   * Note: Backend /owner endpoint returns basic data without Room/BoardingHouse details
+   * So we fetch full details for each post
    * @returns {Promise<Array>}
    */
   async getMyPosts() {
@@ -521,9 +546,40 @@ class RentalPostService {
         return [];
       }
       
-      console.log(`✅ Fetched ${posts.length} my posts`);
+      console.log(`✅ Fetched ${posts.length} my posts, now fetching details...`);
       
-      return posts.map(post => this.normalizePost(post)).filter(p => p !== null);
+      // Fetch full details for each post (backend /owner doesn't include Room/BoardingHouse info)
+      const detailedPosts = await Promise.all(
+        posts.map(async (post) => {
+          try {
+            const postId = post.id || post.Id;
+            // Fetch full post details (includes Room, BoardingHouse, price, area, address)
+            const detailResponse = await fetch(`${this.apiUrl}/${postId}?incrementView=false`, {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json',
+                ...authHeader,
+              },
+            });
+            
+            if (detailResponse.ok) {
+              const detailData = await detailResponse.json();
+              const fullPost = detailData.data || detailData.Data || detailData;
+              return this.normalizePost(fullPost);
+            } else {
+              // If detail fetch fails, return basic normalized post
+              console.warn(`⚠️ Could not fetch details for post ${postId}`);
+              return this.normalizePost(post);
+            }
+          } catch (err) {
+            console.warn(`⚠️ Error fetching post detail:`, err);
+            return this.normalizePost(post);
+          }
+        })
+      );
+      
+      console.log(`✅ Fetched details for ${detailedPosts.length} posts`);
+      return detailedPosts.filter(p => p !== null);
     } catch (error) {
       console.error('💥 Error fetching my posts:', error);
       throw error;
