@@ -2,6 +2,7 @@ import { API_BASE_URL } from '../config/constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { Alert } from 'react-native';
+import imageService from './imageService';
 
 /**
  * Boarding House Service for Mobile App
@@ -93,15 +94,25 @@ class BoardingHouseService {
    */
   async getById(id) {
     try {
+      console.log('🏘️ Fetching boarding house by ID:', id);
+      
       const response = await fetch(`${this.apiUrl}/${id}`, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
 
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      if (!response.ok) {
+        console.error('❌ Boarding house fetch failed:', response.status);
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
       const data = await response.json();
-      return this.normalizeHouse(data);
+      console.log('📥 Raw boarding house API response:', JSON.stringify(data, null, 2));
+      
+      const normalizedHouse = this.normalizeHouse(data);
+      console.log('✅ Normalized boarding house:', JSON.stringify(normalizedHouse, null, 2));
+      
+      return normalizedHouse;
     } catch (error) {
       console.error('💥 Error fetching boarding house:', error);
       throw error;
@@ -297,8 +308,10 @@ class BoardingHouseService {
 
   /**
    * Update boarding house (Owner only)
-   * IMPORTANT: Backend expects FormData with nested Location object, same as create!
-   * CRITICAL: Backend REQUIRES at least empty Files field, otherwise it crashes with null!
+   * Flow: 
+   * 1. Upload new images to ImageAPI → get URLs
+   * 2. Combine existing URLs + new URLs
+   * 3. Send ImageUrls (list of strings) to BoardingHouseAPI
    */
   async update(id, houseData) {
     try {
@@ -319,33 +332,25 @@ class BoardingHouseService {
       const provinceId = this.formatCode(provinceIdRaw, 2);
       const communeId = this.formatCode(communeIdRaw, 5);
       
-      // ⚠️ Backend yêu cầu PHẢI GỬI ÍT NHẤT 1 FILE khi update
-      // Nếu không có file mới → không thể update (backend sẽ xóa hết ảnh cũ)
-      // Giải pháp tạm thời: Bắt buộc user phải thêm ít nhất 1 ảnh mới khi update
-      
+      // Separate existing URLs and new local images
+      const existingUrls = [];
       const newLocalImages = [];
+      
       if (houseData.images && Array.isArray(houseData.images)) {
-        const filtered = houseData.images.filter(uri => 
-          uri.startsWith('file://') || uri.startsWith('content://')
-        );
-        newLocalImages.push(...filtered);
+        houseData.images.forEach(uri => {
+          if (uri.startsWith('http://') || uri.startsWith('https://')) {
+            existingUrls.push(uri);
+          } else if (uri.startsWith('file://') || uri.startsWith('content://')) {
+            newLocalImages.push(uri);
+          }
+        });
       }
       
-      // ⚠️ CRITICAL: Backend sẽ XÓA HẾT ẢNH CŨ nếu không gửi Files
-      // Validate: Phải có ít nhất 1 ảnh mới
-      if (newLocalImages.length === 0) {
-        throw new Error('Backend requires at least one new image when updating. Please add a new image or keep the existing boarding house as is.');
-      }
-      
-      console.log('📝 Updating house with data:', {
+      console.log('📝 Update boarding house:', {
         id: id,
         houseName: houseName,
-        description: houseData.description?.trim() || '(none)',
-        provinceId: `${provinceIdRaw} → ${provinceId}`,
-        communeId: `${communeIdRaw} → ${communeId}`,
-        addressDetail: addressDetail,
-        totalImages: houseData.images?.length || 0,
-        newImages: newLocalImages.length,
+        existingUrls: existingUrls.length,
+        newLocalImages: newLocalImages.length,
       });
 
       // Get auth token
@@ -354,7 +359,41 @@ class BoardingHouseService {
         throw new Error('Authentication token not found');
       }
       
-      // ✅ Create FormData with nested Location object using dot notation (SAME AS CREATE!)
+      // Step 1: Upload new images to ImageAPI if any
+      let newImageUrls = [];
+      if (newLocalImages.length > 0) {
+        console.log(`📸 Uploading ${newLocalImages.length} new images to ImageAPI...`);
+        
+        const imageFiles = newLocalImages.map((uri, index) => {
+          const filename = uri.split('/').pop();
+          const match = /\.(\w+)$/.exec(filename);
+          const type = match ? `image/${match[1]}` : 'image/jpeg';
+          
+          return {
+            uri: uri,
+            name: filename || `image_${index}.jpg`,
+            type: type,
+          };
+        });
+        
+        try {
+          newImageUrls = await imageService.uploadMultiple(imageFiles);
+          console.log('✅ New images uploaded:', newImageUrls);
+        } catch (uploadError) {
+          console.error('❌ Failed to upload images:', uploadError);
+          throw new Error(`Failed to upload images: ${uploadError.message}`);
+        }
+      }
+      
+      // Step 2: Combine existing URLs + new URLs
+      const allImageUrls = [...existingUrls, ...newImageUrls];
+      console.log('📋 All image URLs:', allImageUrls.length);
+      
+      if (allImageUrls.length === 0) {
+        throw new Error('At least one image is required');
+      }
+      
+      // Step 3: Create FormData with ImageUrls as strings
       const formData = new FormData();
       formData.append('HouseName', houseName);
       formData.append('Description', houseData.description?.trim() || '');
@@ -364,34 +403,20 @@ class BoardingHouseService {
       formData.append('Location.CommuneId', communeId);
       formData.append('Location.AddressDetail', addressDetail);
       
-      console.log('📋 FormData structure:', {
+      // Add ImageUrls as array of strings
+      allImageUrls.forEach((url, index) => {
+        formData.append('ImageUrls', url);
+      });
+      
+      console.log('📤 Sending update request to:', `${this.apiUrl}/${id}`);
+      console.log('📋 FormData:', {
         HouseName: houseName,
         Description: houseData.description?.trim() || '',
         'Location.ProvinceId': provinceId,
         'Location.CommuneId': communeId,
         'Location.AddressDetail': addressDetail,
-        NewFiles: newLocalImages.length,
+        ImageUrls: allImageUrls,
       });
-      
-      // ✅ Add new images as Files
-      console.log(`📸 Uploading ${newLocalImages.length} new images...`);
-      newLocalImages.forEach((uri, index) => {
-        const filename = uri.split('/').pop();
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : 'image/jpeg';
-        
-        formData.append('Files', {
-          uri: uri,
-          type: type,
-          name: filename || `image_${index}.jpg`,
-        });
-      });
-
-      console.log('📤 Updating boarding house with FormData...');
-      console.log('📋 FormData keys:', Object.keys(formData));
-      
-      // Log what we're sending for debugging
-      console.log('📋 Sending update request to:', `${this.apiUrl}/${id}`);
 
       const response = await axios.put(
         `${this.apiUrl}/${id}`,
@@ -403,22 +428,18 @@ class BoardingHouseService {
             'Accept': 'application/json',
           },
           transformRequest: (data, headers) => {
-            // Let axios handle FormData properly - don't transform it
             return data;
           },
-          timeout: 30000, // 30 second timeout
+          timeout: 30000,
         }
       );
 
       console.log('✅ Boarding house updated successfully:', response.data);
-      console.log('✅ Response status:', response.status);
-      
       return this.normalizeHouse(response.data.data || response.data.Data || response.data);
     } catch (error) {
       console.error('💥 Error updating boarding house:', error);
       if (error.response) {
         console.error('❌ Server error:', error.response.data);
-        console.error('❌ Error details:', JSON.stringify(error.response.data, null, 2));
         const errorMessage = error.response.data?.message || 
                            error.response.data?.Message ||
                            JSON.stringify(error.response.data);

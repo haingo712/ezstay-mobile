@@ -16,6 +16,31 @@ class RentalRequestService {
   }
 
   /**
+   * Normalize rental request response to handle both camelCase and PascalCase
+   */
+  normalizeRequest(request) {
+    if (!request) return null;
+    
+    return {
+      id: request.id || request.Id,
+      roomId: request.roomId || request.RoomId,
+      ownerId: request.ownerId || request.OwnerId,
+      renterId: request.renterId || request.RenterId,
+      checkinDate: request.checkinDate || request.CheckinDate,
+      checkoutDate: request.checkoutDate || request.CheckoutDate,
+      numberOfOccupants: request.numberOfOccupants || request.NumberOfOccupants,
+      citizenIdNumber: request.citizenIdNumber || request.CitizenIdNumber,
+      status: request.status || request.Status,
+      createdAt: request.createdAt || request.CreatedAt,
+      updatedAt: request.updatedAt || request.UpdatedAt,
+      // Preserve any existing enriched data
+      roomName: request.roomName || request.RoomName,
+      boardingHouseName: request.boardingHouseName || request.BoardingHouseName,
+      roomPrice: request.roomPrice || request.RoomPrice,
+    };
+  }
+
+  /**
    * Create rental request
    * Backend: POST /api/Contract/{ownerId}/rental-request/{roomId}
    * Body: { CheckinDate, CheckoutDate, NumberOfOccupants, CitizenIdNumber (array) }
@@ -89,11 +114,15 @@ class RentalRequestService {
       console.log('✅ Rental requests loaded:', data);
       
       // Handle OData response format
+      let requests = [];
       if (data && data.value) {
-        return data.value;
+        requests = data.value;
+      } else if (Array.isArray(data)) {
+        requests = data;
       }
       
-      return data || [];
+      // Normalize all requests
+      return requests.map(req => this.normalizeRequest(req));
     } catch (error) {
       console.error('❌ Error fetching rental requests:', error);
       throw error;

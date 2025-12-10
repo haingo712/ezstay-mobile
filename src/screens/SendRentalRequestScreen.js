@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,12 +12,17 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useLanguage } from '../contexts/LanguageContext';
 import rentalRequestService from '../services/rentalRequestService';
+import profileService from '../services/profileService';
 
 export default function SendRentalRequestScreen({ route, navigation }) {
+  const { t } = useLanguage();
   const { postId, post } = route.params || {};
   
   const [loading, setLoading] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [userCCCD, setUserCCCD] = useState(''); // CCCD của user hiện tại (khóa lại)
   const [formData, setFormData] = useState({
     checkinDate: new Date(),
     checkoutDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // +30 days
@@ -26,6 +31,35 @@ export default function SendRentalRequestScreen({ route, navigation }) {
   
   const [showCheckinPicker, setShowCheckinPicker] = useState(false);
   const [showCheckoutPicker, setShowCheckoutPicker] = useState(false);
+
+  // Fetch user's CCCD from profile on mount
+  useEffect(() => {
+    const fetchUserCCCD = async () => {
+      try {
+        setLoadingProfile(true);
+        const profileData = await profileService.getProfile();
+        
+        if (profileData && profileData.citizenIdNumber) {
+          const cccd = profileData.citizenIdNumber;
+          console.log('📋 User CCCD loaded:', cccd);
+          setUserCCCD(cccd);
+          // Set CCCD đầu tiên là CCCD của user
+          setFormData(prev => ({
+            ...prev,
+            citizenIdNumbers: [cccd]
+          }));
+        } else {
+          console.log('⚠️ User has no CCCD in profile');
+        }
+      } catch (error) {
+        console.error('❌ Error fetching user CCCD:', error);
+      } finally {
+        setLoadingProfile(false);
+      }
+    };
+    
+    fetchUserCCCD();
+  }, []);
 
   const formatDate = (date) => {
     return date.toLocaleDateString('vi-VN', {
@@ -68,8 +102,13 @@ export default function SendRentalRequestScreen({ route, navigation }) {
   };
 
   const handleRemoveCCCD = (index) => {
+    // Không cho xóa ô đầu tiên (CCCD của user hiện tại)
+    if (index === 0) {
+      Alert.alert(t('sendRentalRequest.errorTitle'), t('sendRentalRequest.errorCannotRemove'));
+      return;
+    }
     if (formData.citizenIdNumbers.length <= 1) {
-      Alert.alert('Lỗi', 'Phải có ít nhất 1 số CCCD');
+      Alert.alert(t('sendRentalRequest.errorTitle'), t('sendRentalRequest.errorMinCccd'));
       return;
     }
     setFormData(prev => ({
@@ -94,12 +133,12 @@ export default function SendRentalRequestScreen({ route, navigation }) {
     const validCCCDs = formData.citizenIdNumbers.filter(cccd => cccd.trim());
     
     if (validCCCDs.length === 0) {
-      Alert.alert('Lỗi', 'Vui lòng nhập ít nhất 1 số CCCD');
+      Alert.alert(t('sendRentalRequest.errorTitle'), t('sendRentalRequest.errorMissingCccd'));
       return;
     }
 
     if (formData.checkinDate >= formData.checkoutDate) {
-      Alert.alert('Lỗi', 'Ngày trả phòng phải sau ngày nhận phòng');
+      Alert.alert(t('sendRentalRequest.errorTitle'), t('sendRentalRequest.errorInvalidDate'));
       return;
     }
 
@@ -107,7 +146,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
     const diffTime = formData.checkoutDate - formData.checkinDate;
     const diffDays = diffTime / (1000 * 60 * 60 * 24);
     if (diffDays < 30) {
-      Alert.alert('Lỗi', 'Thời gian thuê tối thiểu là 1 tháng (30 ngày)');
+      Alert.alert(t('sendRentalRequest.errorTitle'), t('sendRentalRequest.errorMinRental'));
       return;
     }
 
@@ -119,7 +158,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
       const roomId = post?.roomId || post?.RoomId;
       
       if (!ownerId || !roomId) {
-        Alert.alert('Lỗi', 'Thiếu thông tin phòng hoặc chủ nhà');
+        Alert.alert(t('sendRentalRequest.errorTitle'), t('sendRentalRequest.errorMissingInfo'));
         return;
       }
 
@@ -141,8 +180,8 @@ export default function SendRentalRequestScreen({ route, navigation }) {
       await rentalRequestService.createRentalRequest(ownerId, roomId, requestData);
       
       Alert.alert(
-        'Thành công',
-        'Yêu cầu thuê trọ đã được gửi. Chủ nhà sẽ xem xét và liên hệ với bạn sớm.',
+        t('sendRentalRequest.success'),
+        t('sendRentalRequest.successMessage'),
         [
           {
             text: 'OK',
@@ -152,7 +191,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
       );
     } catch (error) {
       console.error('❌ Error sending rental request:', error);
-      Alert.alert('Lỗi', error.message || 'Không thể gửi yêu cầu. Vui lòng thử lại.');
+      Alert.alert(t('sendRentalRequest.errorTitle'), error.message || t('sendRentalRequest.errorGeneric'));
     } finally {
       setLoading(false);
     }
@@ -163,8 +202,8 @@ export default function SendRentalRequestScreen({ route, navigation }) {
       <View style={styles.content}>
         {/* Post Info */}
         <View style={styles.postInfo}>
-          <Text style={styles.postTitle}>{post?.title || 'Phòng trọ'}</Text>
-          <Text style={styles.postAddress}>{post?.address || 'Địa chỉ không xác định'}</Text>
+          <Text style={styles.postTitle}>{post?.title || t('sendRentalRequest.roomInfo')}</Text>
+          <Text style={styles.postAddress}>{post?.address || t('sendRentalRequest.addressUnknown')}</Text>
         </View>
 
         {/* Form */}
@@ -172,7 +211,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
           {/* Check-in Date */}
           <View style={styles.formGroup}>
             <Text style={styles.label}>
-              Ngày nhận phòng <Text style={styles.required}>*</Text>
+              {t('sendRentalRequest.checkinDate')} <Text style={styles.required}>*</Text>
             </Text>
             <TouchableOpacity
               style={styles.dateButton}
@@ -195,7 +234,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
           {/* Check-out Date */}
           <View style={styles.formGroup}>
             <Text style={styles.label}>
-              Ngày trả phòng <Text style={styles.required}>*</Text>
+              {t('sendRentalRequest.checkoutDate')} <Text style={styles.required}>*</Text>
             </Text>
             <TouchableOpacity
               style={styles.dateButton}
@@ -219,40 +258,62 @@ export default function SendRentalRequestScreen({ route, navigation }) {
           <View style={styles.formGroup}>
             <View style={styles.labelRow}>
               <Text style={styles.label}>
-                Số CCCD/CMND <Text style={styles.required}>*</Text>
+                {t('sendRentalRequest.cccdLabel')} <Text style={styles.required}>*</Text>
               </Text>
               <Text style={styles.helperText}>
-                (Số người ở: {formData.citizenIdNumbers.filter(c => c.trim()).length})
+                ({t('sendRentalRequest.occupantsCount')}: {formData.citizenIdNumbers.filter(c => c.trim()).length})
               </Text>
             </View>
             
-            {formData.citizenIdNumbers.map((cccd, index) => (
-              <View key={index} style={styles.cccdRow}>
-                <TextInput
-                  style={[styles.input, styles.cccdInput]}
-                  value={cccd}
-                  onChangeText={(text) => handleChangeCCCD(index, text)}
-                  placeholder={`CCCD người thứ ${index + 1}`}
-                  keyboardType="numeric"
-                  maxLength={12}
-                />
-                {formData.citizenIdNumbers.length > 1 && (
-                  <TouchableOpacity
-                    style={styles.removeButton}
-                    onPress={() => handleRemoveCCCD(index)}
-                  >
-                    <Ionicons name="close-circle" size={24} color="#FF3B30" />
-                  </TouchableOpacity>
-                )}
+            {loadingProfile ? (
+              <View style={styles.loadingCCCD}>
+                <ActivityIndicator size="small" color="#007AFF" />
+                <Text style={styles.loadingCCCDText}>{t('sendRentalRequest.loadingCccd')}</Text>
               </View>
-            ))}
+            ) : (
+              formData.citizenIdNumbers.map((cccd, index) => {
+                const isUserCCCD = index === 0 && userCCCD; // Ô đầu tiên và có CCCD của user
+                
+                return (
+                  <View key={index} style={styles.cccdRow}>
+                    <TextInput
+                      style={[
+                        styles.input, 
+                        styles.cccdInput,
+                        isUserCCCD && styles.cccdInputLocked // Style cho ô bị khóa
+                      ]}
+                      value={cccd}
+                      onChangeText={(text) => handleChangeCCCD(index, text)}
+                      placeholder={index === 0 ? t('sendRentalRequest.yourCccd') : `${t('sendRentalRequest.cccdPlaceholder')} ${index + 1}`}
+                      keyboardType="numeric"
+                      maxLength={12}
+                      editable={!isUserCCCD} // Khóa ô đầu tiên nếu có CCCD
+                    />
+                    {isUserCCCD && (
+                      <View style={styles.lockIcon}>
+                        <Ionicons name="lock-closed" size={18} color="#007AFF" />
+                      </View>
+                    )}
+                    {/* Chỉ hiện nút xóa cho các ô từ index 1 trở đi */}
+                    {formData.citizenIdNumbers.length > 1 && index > 0 && (
+                      <TouchableOpacity
+                        style={styles.removeButton}
+                        onPress={() => handleRemoveCCCD(index)}
+                      >
+                        <Ionicons name="close-circle" size={24} color="#FF3B30" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })
+            )}
             
             <TouchableOpacity
               style={styles.addButton}
               onPress={handleAddCCCD}
             >
               <Ionicons name="add-circle" size={20} color="#007AFF" />
-              <Text style={styles.addButtonText}>Thêm người ở</Text>
+              <Text style={styles.addButtonText}>{t('sendRentalRequest.addOccupant')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -260,7 +321,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
           <View style={styles.infoBox}>
             <Ionicons name="information-circle" size={20} color="#007AFF" />
             <Text style={styles.infoText}>
-              Yêu cầu của bạn sẽ được gửi đến chủ nhà. Họ sẽ xem xét và liên hệ với bạn qua email hoặc số điện thoại đã đăng ký. Số người ở được tính tự động theo số lượng CCCD.
+              {t('sendRentalRequest.infoText')}
             </Text>
           </View>
 
@@ -275,7 +336,7 @@ export default function SendRentalRequestScreen({ route, navigation }) {
             ) : (
               <>
                 <Ionicons name="paper-plane" size={20} color="#FFF" />
-                <Text style={styles.submitButtonText}>Gửi yêu cầu</Text>
+                <Text style={styles.submitButtonText}>{t('sendRentalRequest.submitButton')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -345,6 +406,28 @@ const styles = StyleSheet.create({
   cccdInput: {
     flex: 1,
     marginBottom: 0,
+  },
+  cccdInputLocked: {
+    backgroundColor: '#E5F0FF',
+    color: '#333',
+  },
+  lockIcon: {
+    position: 'absolute',
+    right: 12,
+    padding: 4,
+  },
+  loadingCCCD: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 8,
+  },
+  loadingCCCDText: {
+    marginLeft: 10,
+    fontSize: 14,
+    color: '#666',
   },
   removeButton: {
     marginLeft: 10,

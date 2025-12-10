@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,22 +11,27 @@ import {
   ActivityIndicator,
   Image,
   Alert,
-  RefreshControl,
+  AppState,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import chatService from '../services/chatService';
 
+// Polling interval for realtime-like experience (3 seconds)
+const POLLING_INTERVAL = 3000;
+
 export default function ChatDetailScreen({ route, navigation }) {
   const { chatId, recipientName, recipientAvatar } = route.params;
   const { user } = useAuth();
   const flatListRef = useRef(null);
+  const pollingRef = useRef(null);
+  const appStateRef = useRef(AppState.currentState);
 
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [isPolling, setIsPolling] = useState(false);
 
   useEffect(() => {
     const displayName = recipientName || 'User';
@@ -54,13 +59,90 @@ export default function ChatDetailScreen({ route, navigation }) {
       ),
     });
 
+    // Initial load
     loadMessages();
     
-    // No auto-refresh - only manual refresh
+    // Start polling for realtime messages
+    startPolling();
+
+    // Handle app state changes (pause polling when app is in background)
+    const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+
+    // Cleanup on unmount
     return () => {
-      // Cleanup
+      stopPolling();
+      appStateSubscription?.remove();
     };
   }, [chatId, recipientName, recipientAvatar]);
+
+  // Handle app state changes
+  const handleAppStateChange = (nextAppState) => {
+    if (appStateRef.current.match(/inactive|background/) && nextAppState === 'active') {
+      // App came to foreground - resume polling and refresh messages
+      console.log('📱 App came to foreground - refreshing messages');
+      loadMessages();
+      startPolling();
+    } else if (nextAppState.match(/inactive|background/)) {
+      // App went to background - pause polling
+      console.log('📱 App went to background - pausing polling');
+      stopPolling();
+    }
+    appStateRef.current = nextAppState;
+  };
+
+  // Start polling for new messages
+  const startPolling = useCallback(() => {
+    if (pollingRef.current) return; // Already polling
+    
+    console.log('🔄 Starting message polling...');
+    pollingRef.current = setInterval(async () => {
+      if (!isPolling) {
+        setIsPolling(true);
+        await pollMessages();
+        setIsPolling(false);
+      }
+    }, POLLING_INTERVAL);
+  }, [chatId, isPolling]);
+
+  // Stop polling
+  const stopPolling = useCallback(() => {
+    if (pollingRef.current) {
+      console.log('⏹️ Stopping message polling');
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+  }, []);
+
+  // Poll for new messages (silent, no loading indicator)
+  const pollMessages = async () => {
+    try {
+      const messagesData = await chatService.getMessages(chatId);
+      
+      // Transform messages
+      const transformedMessages = messagesData.map(msg => ({
+        id: msg.id || msg.messageId,
+        senderId: msg.senderId || msg.userId,
+        senderName: msg.senderName || msg.userName || 'User',
+        content: msg.content || msg.message || msg.text || '',
+        timestamp: msg.timestamp || msg.createdAt || msg.sentAt || new Date().toISOString(),
+        isRead: msg.isRead || false,
+      }));
+      
+      // Only update if there are new messages
+      if (transformedMessages.length !== messages.length) {
+        console.log(`📨 New messages detected: ${transformedMessages.length} (was ${messages.length})`);
+        setMessages(transformedMessages);
+        
+        // Scroll to bottom for new messages
+        setTimeout(() => {
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 100);
+      }
+    } catch (error) {
+      // Silent fail for polling - don't interrupt user
+      console.log('⚠️ Polling error (silent):', error.message);
+    }
+  };
 
   const loadMessages = async () => {
     try {
@@ -82,6 +164,11 @@ export default function ChatDetailScreen({ route, navigation }) {
       }));
       
       setMessages(transformedMessages);
+      
+      // Scroll to bottom
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: false });
+      }, 100);
     } catch (error) {
       console.error('💥 Error loading messages:', error);
       Alert.alert('Error', 'Failed to load messages');
@@ -90,17 +177,29 @@ export default function ChatDetailScreen({ route, navigation }) {
     }
   };
 
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await loadMessages();
-    setRefreshing(false);
-  };
-
   const handleSend = async () => {
     if (!inputText.trim()) return;
 
     const messageContent = inputText.trim();
     setInputText(''); // Clear input immediately
+    
+    // Optimistic update - add message immediately to UI
+    const optimisticMessage = {
+      id: `temp-${Date.now()}`,
+      senderId: user?.userId,
+      senderName: user?.fullName || 'Me',
+      content: messageContent,
+      timestamp: new Date().toISOString(),
+      isRead: false,
+      isPending: true, // Mark as pending
+    };
+    
+    setMessages(prev => [...prev, optimisticMessage]);
+    
+    // Scroll to bottom immediately
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 50);
     
     try {
       setSending(true);
@@ -108,16 +207,14 @@ export default function ChatDetailScreen({ route, navigation }) {
       
       await chatService.sendMessage(chatId, messageContent);
       
-      // Reload messages immediately after send
+      // Reload messages to get the confirmed message with real ID
       await loadMessages();
-      
-      // Scroll to bottom
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
     } catch (error) {
       console.error('💥 Error sending message:', error);
       Alert.alert('Error', 'Failed to send message');
+      
+      // Remove optimistic message on error
+      setMessages(prev => prev.filter(m => m.id !== optimisticMessage.id));
       setInputText(messageContent); // Restore input on error
     } finally {
       setSending(false);
@@ -152,12 +249,14 @@ export default function ChatDetailScreen({ route, navigation }) {
     const showTime = index === messages.length - 1 || 
                      messages[index + 1].senderId !== item.senderId ||
                      (new Date(messages[index + 1].timestamp) - new Date(item.timestamp)) > 300000; // 5 min
+    const isPending = item.isPending; // For optimistic updates
 
     return (
       <View
         style={[
           styles.messageRow,
           isMyMessage ? styles.myMessageRow : styles.theirMessageRow,
+          isPending && styles.pendingMessageRow,
         ]}
       >
         {!isMyMessage && (
@@ -181,6 +280,7 @@ export default function ChatDetailScreen({ route, navigation }) {
             style={[
               styles.messageBubble,
               isMyMessage ? styles.myMessageBubble : styles.theirMessageBubble,
+              isPending && styles.pendingMessageBubble,
             ]}
           >
             <Text
@@ -192,16 +292,21 @@ export default function ChatDetailScreen({ route, navigation }) {
               {item.content || '(No content)'}
             </Text>
           </View>
-          {showTime && (
-            <Text
-              style={[
-                styles.messageTime,
-                isMyMessage ? styles.myMessageTime : styles.theirMessageTime,
-              ]}
-            >
-              {formatTime(item.timestamp)}
-            </Text>
-          )}
+          <View style={[styles.messageMetaContainer, isMyMessage ? styles.myMessageMeta : styles.theirMessageMeta]}>
+            {showTime && (
+              <Text
+                style={[
+                  styles.messageTime,
+                  isMyMessage ? styles.myMessageTime : styles.theirMessageTime,
+                ]}
+              >
+                {formatTime(item.timestamp)}
+              </Text>
+            )}
+            {isPending && (
+              <Text style={styles.pendingIndicator}>Sending...</Text>
+            )}
+          </View>
         </View>
 
         {isMyMessage && (
@@ -237,14 +342,7 @@ export default function ChatDetailScreen({ route, navigation }) {
           contentContainerStyle={styles.messagesList}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
           onLayout={() => flatListRef.current?.scrollToEnd({ animated: false })}
-          refreshControl={
-            <RefreshControl 
-              refreshing={refreshing} 
-              onRefresh={handleRefresh}
-              tintColor="#3b82f6"
-              colors={['#3b82f6']}
-            />
-          }
+          showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Ionicons name="chatbubbles-outline" size={64} color="#d1d5db" />
@@ -411,6 +509,29 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 3,
     elevation: 2,
+  },
+  // Pending message styles (optimistic update)
+  pendingMessageRow: {
+    opacity: 0.7,
+  },
+  pendingMessageBubble: {
+    backgroundColor: '#93c5fd', // Lighter blue for pending
+  },
+  messageMetaContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  myMessageMeta: {
+    justifyContent: 'flex-end',
+  },
+  theirMessageMeta: {
+    justifyContent: 'flex-start',
+  },
+  pendingIndicator: {
+    fontSize: 10,
+    color: '#9ca3af',
+    fontStyle: 'italic',
   },
   messageText: {
     fontSize: 15,

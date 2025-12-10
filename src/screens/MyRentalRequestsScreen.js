@@ -14,6 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useLanguage } from '../contexts/LanguageContext';
 import rentalRequestService from '../services/rentalRequestService';
 import roomService from '../services/roomService';
+import boardingHouseService from '../services/boardingHouseService';
 
 export default function MyRentalRequestsScreen({ navigation }) {
   const { t } = useLanguage();
@@ -35,17 +36,48 @@ export default function MyRentalRequestsScreen({ navigation }) {
       const data = await rentalRequestService.getMyRentalRequests();
       console.log('📋 Rental requests loaded:', data);
 
-      // Enrich with room info
+      // Enrich with room info and boarding house info
       const enrichedRequests = await Promise.all(
         data.map(async (request) => {
           try {
-            if (request.roomId) {
-              const roomData = await roomService.getById(request.roomId);
+            // Handle both camelCase and PascalCase from API
+            const roomId = request.roomId || request.RoomId;
+            console.log('🔍 Processing request:', JSON.stringify(request, null, 2));
+            console.log('🔍 RoomId found:', roomId);
+            
+            if (roomId) {
+              // getById returns { room: {...}, amenities: [...] }
+              const roomData = await roomService.getById(roomId);
+              console.log('🏠 Room data for request:', JSON.stringify(roomData, null, 2));
+              
+              // Extract room from response - handle multiple response formats
+              const room = roomData?.room || roomData?.Room || roomData;
+              console.log('🏠 Extracted room:', JSON.stringify(room, null, 2));
+              
+              const roomName = room?.roomName || room?.RoomName || room?.name || room?.Name || null;
+              const roomPrice = room?.price || room?.Price || 0;
+              const houseId = room?.houseId || room?.HouseId || room?.boardingHouseId || room?.BoardingHouseId;
+              
+              console.log('🏠 Room info - Name:', roomName, 'HouseId:', houseId);
+              
+              // Fetch boarding house info to get the name
+              let boardingHouseName = null;
+              if (houseId) {
+                try {
+                  const houseData = await boardingHouseService.getById(houseId);
+                  console.log('🏘️ Boarding house data:', JSON.stringify(houseData, null, 2));
+                  boardingHouseName = houseData?.name || houseData?.houseName || houseData?.HouseName || houseData?.Name || null;
+                  console.log('🏘️ Boarding house name:', boardingHouseName);
+                } catch (houseError) {
+                  console.warn('⚠️ Error fetching boarding house info:', houseError);
+                }
+              }
+              
               return {
                 ...request,
-                roomName: roomData?.name || roomData?.roomName || roomData?.Name || 'N/A',
-                roomPrice: roomData?.price || roomData?.Price || 0,
-                boardingHouseName: roomData?.boardingHouseName || roomData?.BoardingHouseName || 'N/A',
+                roomName: roomName || request.roomName,
+                roomPrice,
+                boardingHouseName: boardingHouseName || request.boardingHouseName,
               };
             }
             return request;
@@ -108,10 +140,10 @@ export default function MyRentalRequestsScreen({ navigation }) {
         </View>
         <View style={styles.headerInfo}>
           <Text style={styles.roomName} numberOfLines={1}>
-            {item.roomName || t('myRentalRequests.room')}
+            {item.roomName || t('myRentalRequests.loadingRoom') || 'Loading...'}
           </Text>
           <Text style={styles.houseName} numberOfLines={1}>
-            {item.boardingHouseName || t('myRentalRequests.room')}
+            {item.boardingHouseName || t('myRentalRequests.loadingHouse') || 'Loading...'}
           </Text>
         </View>
         <View style={styles.statusBadge}>

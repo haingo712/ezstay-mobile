@@ -23,7 +23,7 @@ export default function EditPostScreen({ route, navigation }) {
   const [formData, setFormData] = useState({
     title: post.title || '',
     content: post.content || '',
-    contactPhone: post.contactPhone || '',
+    contactPhone: (post.contactPhone && post.contactPhone !== 'N/A') ? post.contactPhone : '',
     isActive: post.isActive !== false,
   });
 
@@ -175,7 +175,7 @@ export default function EditPostScreen({ route, navigation }) {
             </Text>
             <TextInput
               style={styles.input}
-              value={formData.contactPhone}
+              value={formData.contactPhone === 'N/A' ? '' : formData.contactPhone}
               onChangeText={(text) => setFormData(prev => ({ ...prev, contactPhone: text }))}
               placeholder="Enter 10-digit phone number"
               placeholderTextColor="#999"
@@ -215,6 +215,13 @@ export default function EditPostScreen({ route, navigation }) {
             <Text style={styles.infoText}>{post.houseName || 'N/A'}</Text>
           </View>
 
+          {post.roomName && (
+            <View style={styles.infoRow}>
+              <Ionicons name="bed-outline" size={16} color="#666" />
+              <Text style={styles.infoText}>{post.roomName}</Text>
+            </View>
+          )}
+
           <View style={styles.infoRow}>
             <Ionicons name="location-outline" size={16} color="#666" />
             <Text style={styles.infoText}>{post.address || 'N/A'}</Text>
@@ -223,16 +230,21 @@ export default function EditPostScreen({ route, navigation }) {
           <View style={styles.infoRow}>
             <Ionicons name="cash-outline" size={16} color="#34C759" />
             <Text style={[styles.infoText, { color: '#34C759', fontWeight: 'bold' }]}>
-              {new Intl.NumberFormat('vi-VN', {
-                style: 'currency',
-                currency: 'VND',
-              }).format(post.price || 0)}
+              {post.price > 0 
+                ? new Intl.NumberFormat('vi-VN', {
+                    style: 'currency',
+                    currency: 'VND',
+                  }).format(post.price)
+                : 'N/A'
+              }
             </Text>
           </View>
 
           <View style={styles.infoRow}>
             <Ionicons name="resize-outline" size={16} color="#666" />
-            <Text style={styles.infoText}>{post.area || 0}m²</Text>
+            <Text style={styles.infoText}>
+              {post.area > 0 ? `${post.area}m²` : 'N/A'}
+            </Text>
           </View>
         </View>
 

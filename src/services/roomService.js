@@ -121,6 +121,8 @@ class RoomService {
   async getById(id) {
     try {
       const authHeader = await this.getAuthHeader();
+      console.log('🔍 Fetching room by ID:', id);
+      
       const response = await fetch(`${this.apiUrl}/${id}/WithAmenities`, {
         method: 'GET',
         headers: { 
@@ -129,13 +131,23 @@ class RoomService {
         },
       });
 
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      if (!response.ok) {
+        console.error('❌ Room fetch failed:', response.status);
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
       const data = await response.json();
+      console.log('📥 Raw room API response:', JSON.stringify(data, null, 2));
       
-      // Backend returns { Room: {...}, Amenities: [...] }
+      // Backend returns { Room: {...}, Amenities: [...] } or { room: {...}, amenities: [...] }
+      const rawRoom = data.room || data.Room || data;
+      console.log('📥 Raw room object:', JSON.stringify(rawRoom, null, 2));
+      
+      const normalizedRoom = this.normalizeRoom(rawRoom);
+      console.log('✅ Normalized room:', JSON.stringify(normalizedRoom, null, 2));
+      
       return {
-        room: this.normalizeRoom(data.room || data.Room),
+        room: normalizedRoom,
         amenities: (data.amenities || data.Amenities || []).map(a => ({
           id: a.id || a.Id,
           name: a.name || a.Name,

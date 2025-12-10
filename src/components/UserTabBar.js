@@ -21,10 +21,12 @@ import SendRentalRequestScreen from '../screens/SendRentalRequestScreen';
 import MyRentalRequestsScreen from '../screens/MyRentalRequestsScreen';
 import RegisterOwnerScreen from '../screens/RegisterOwnerScreen';
 import SupportScreen from '../screens/SupportScreen';
+import PaymentHistoryScreen from '../screens/PaymentHistoryScreen';
+import PaymentScreen from '../screens/PaymentScreen';
 
 const UserTab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
-const FavoritesStack = createNativeStackNavigator();
+const PaymentStack = createNativeStackNavigator();
 const ChatStack = createNativeStackNavigator();
 const ContractsStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
@@ -71,40 +73,27 @@ function HomeStackScreen() {
   );
 }
 
-// Favorites Stack Navigator
-function FavoritesStackScreen() {
-  const { t } = useLanguage();
+// Payment Stack Navigator - For paying bills (deposit, rent, utilities)
+function PaymentStackScreen() {
+  const { t, language } = useLanguage();
   return (
-    <FavoritesStack.Navigator 
+    <PaymentStack.Navigator 
       screenOptions={{ 
         headerShown: true,
         contentStyle: { backgroundColor: '#fff' }
       }}
     >
-      <FavoritesStack.Screen 
-        name="FavoritesScreen" 
-        component={FavoritesScreen}
-        options={{ title: t('favorites.title') }}
+      <PaymentStack.Screen 
+        name="PaymentMain" 
+        component={PaymentScreen}
+        options={{ title: language === 'vi' ? 'Thanh toán' : 'Payment' }}
       />
-      <FavoritesStack.Screen 
-        name="RentalPostDetail" 
-        component={RentalPostDetailScreen}
-        options={{ title: t('home.postDetails') }}
+      <PaymentStack.Screen 
+        name="PaymentHistory" 
+        component={PaymentHistoryScreen}
+        options={{ title: t('settings.paymentHistory') || 'Lịch sử thanh toán' }}
       />
-      <FavoritesStack.Screen 
-        name="ChatDetail" 
-        component={ChatDetailScreen}
-        options={{ 
-          title: t('chat.title'),
-          tabBarStyle: { display: 'none' }
-        }}
-      />
-      <FavoritesStack.Screen 
-        name="SendRentalRequest" 
-        component={SendRentalRequestScreen}
-        options={{ title: t('home.sendRentalRequest') }}
-      />
-    </FavoritesStack.Navigator>
+    </PaymentStack.Navigator>
   );
 }
 
@@ -199,6 +188,21 @@ function SettingsStackScreen() {
         component={SupportScreen}
         options={{ title: t('settings.support') }}
       />
+      <SettingsStack.Screen 
+        name="PaymentHistory" 
+        component={PaymentHistoryScreen}
+        options={{ title: t('settings.paymentHistory') }}
+      />
+      <SettingsStack.Screen 
+        name="Favorites" 
+        component={FavoritesScreen}
+        options={{ title: t('favorites.title') }}
+      />
+      <SettingsStack.Screen 
+        name="RentalPostDetail" 
+        component={RentalPostDetailScreen}
+        options={{ title: t('home.postDetails') }}
+      />
     </SettingsStack.Navigator>
   );
 }
@@ -209,7 +213,7 @@ function SettingsStackScreen() {
  */
 export default function UserTabBar() {
   const insets = useSafeAreaInsets();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   
   return (
     <UserTab.Navigator
@@ -219,8 +223,8 @@ export default function UserTabBar() {
 
           if (route.name === 'HomeTab') {
             iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'FavoritesTab') {
-            iconName = focused ? 'heart' : 'heart-outline';
+          } else if (route.name === 'PaymentTab') {
+            iconName = focused ? 'wallet' : 'wallet-outline';
           } else if (route.name === 'ContractsTab') {
             iconName = focused ? 'document-text' : 'document-text-outline';
           } else if (route.name === 'ChatTab') {
@@ -250,9 +254,9 @@ export default function UserTabBar() {
         options={{ title: t('home.title') }}
       />
       <UserTab.Screen 
-        name="FavoritesTab" 
-        component={FavoritesStackScreen}
-        options={{ title: t('favorites.title') }}
+        name="PaymentTab" 
+        component={PaymentStackScreen}
+        options={{ title: language === 'vi' ? 'Thanh toán' : 'Payment' }}
       />
       <UserTab.Screen 
         name="ContractsTab" 
