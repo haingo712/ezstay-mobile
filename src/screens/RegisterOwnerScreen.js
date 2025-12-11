@@ -121,7 +121,7 @@ export default function RegisterOwnerScreen({ navigation }) {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>🏠 {t('ownerRegister.title')}</Text>
+        <Text style={styles.title}> {t('ownerRegister.title')}</Text>
         <Text style={styles.subtitle}>
           {t('ownerRegister.subtitle')}
         </Text>

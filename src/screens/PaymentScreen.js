@@ -19,6 +19,32 @@ import { Linking } from 'react-native';
 import { API_BASE_URL } from '../config/constants';
 
 const PAYMENT_API_BASE = 'https://payment-api-r4zy.onrender.com';
+const UTILITY_BILL_API_BASE = 'https://bill-half.onrender.com';
+
+// Retry fetch with exponential backoff for Render cold start
+const fetchWithRetry = async (url, options, maxRetries = 3) => {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const response = await fetch(url, {
+        ...options,
+        timeout: 30000, // 30 seconds timeout
+      });
+      
+      // If server is waking up, it might return 502/503
+      if (response.status === 502 || response.status === 503) {
+        console.log(`⏳ Server waking up... Retry ${i + 1}/${maxRetries}`);
+        await new Promise(resolve => setTimeout(resolve, (i + 1) * 2000)); // Wait 2s, 4s, 6s
+        continue;
+      }
+      
+      return response;
+    } catch (error) {
+      console.log(`❌ Fetch error, retry ${i + 1}/${maxRetries}:`, error.message);
+      if (i === maxRetries - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, (i + 1) * 2000));
+    }
+  }
+};
 
 export default function PaymentScreen({ navigation }) {
   const { language } = useLanguage();
@@ -52,12 +78,12 @@ export default function PaymentScreen({ navigation }) {
       setError(null);
       const token = await AsyncStorage.getItem('authToken');
       
-      // Use OData orderby like website: $orderby=CreatedAt desc
-      const url = `${API_BASE_URL}/api/UtilityBills/tenant?$orderby=CreatedAt desc`;
+      // Use direct UtilityBillAPI URL with retry for cold start
+      const url = `${UTILITY_BILL_API_BASE}/api/UtilityBills/tenant?$orderby=CreatedAt desc`;
       console.log('📜 Fetching bills from:', url);
       console.log('🔑 Token:', token ? token.substring(0, 20) + '...' : 'Missing');
 
-      const response = await fetch(url, {
+      const response = await fetchWithRetry(url, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -168,7 +194,7 @@ export default function PaymentScreen({ navigation }) {
         const billId = bill.id || bill.Id || bill.billId || bill.BillId;
         
         try {
-          const detailResponse = await fetch(`${API_BASE_URL}/api/UtilityBills/${billId}`, {
+          const detailResponse = await fetchWithRetry(`${UTILITY_BILL_API_BASE}/api/UtilityBills/${billId}`, {
             method: 'GET',
             headers: {
               'Authorization': `Bearer ${token}`,
@@ -195,7 +221,7 @@ export default function PaymentScreen({ navigation }) {
       console.log('🏦 Loading bank accounts for owner:', ownerId);
       const url = `${PAYMENT_API_BASE}/api/Bank/bank-account/owner/${ownerId}/active`;
       
-      const response = await fetch(url, {
+      const response = await fetchWithRetry(url, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -254,7 +280,7 @@ export default function PaymentScreen({ navigation }) {
       
       const url = `${PAYMENT_API_BASE}/api/Bank/bank-account/${bankAccountId}/qr?amount=${amount}&description=${description}`;
       
-      const response = await fetch(url, {
+      const response = await fetchWithRetry(url, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -320,7 +346,7 @@ export default function PaymentScreen({ navigation }) {
         console.log('🔍 Checking bill payment status...');
         const token = await AsyncStorage.getItem('authToken');
         
-        const response = await fetch(`${API_BASE_URL}/api/UtilityBills/${billId}`, {
+        const response = await fetch(`${UTILITY_BILL_API_BASE}/api/UtilityBills/${billId}`, {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -345,21 +371,7 @@ export default function PaymentScreen({ navigation }) {
             fetchBills();
             
             // Show success alert
-            setTimeout(() => {
-              Alert.alert(
-                language === 'vi' ? '🎉 Thanh toán thành công!' : '🎉 Payment Successful!',
-                language === 'vi' 
-                  ? `Hóa đơn ${formatCurrency(qrData?.amount || 0)} đã được xác nhận`
-                  : `Bill ${formatCurrency(qrData?.amount || 0)} has been confirmed`,
-                [{ 
-                  text: 'OK', 
-                  onPress: () => {
-                    setShowQRModal(false);
-                    setPaymentSuccess(false);
-                  }
-                }]
-              );
-            }, 500);
+            
           }
         }
       } catch (err) {
@@ -882,15 +894,7 @@ export default function PaymentScreen({ navigation }) {
                     </Text>
                   </View>
 
-                  {/* Polling Status */}
-                  <View style={styles.pollingStatus}>
-                    <ActivityIndicator size="small" color="#3b82f6" />
-                    <Text style={styles.pollingText}>
-                      {language === 'vi' 
-                        ? 'Đang chờ thanh toán...'
-                        : 'Waiting for payment...'}
-                    </Text>
-                  </View>
+                  
                 </ScrollView>
 
                 {/* Back Button */}

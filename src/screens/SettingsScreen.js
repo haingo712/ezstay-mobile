@@ -202,16 +202,6 @@ export default function SettingsScreen({ navigation }) {
             () => navigation.navigate('PaymentHistory')
           )
         )}
-        
-        {/* Favorites - Only for User role */}
-        {(user?.role === 1 || user?.Role === 1 || user?.role === 'User') && (
-          renderSettingItem(
-            'heart-outline',
-            t('favorites.title'),
-            language === 'vi' ? 'Xem danh sách bài đăng yêu thích' : 'View your favorite posts',
-            () => navigation.navigate('Favorites')
-          )
-        )}
       </View>
 
       {/* Preferences Section */}

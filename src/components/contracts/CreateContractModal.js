@@ -51,11 +51,23 @@ export default function CreateContractModal({
   const [showCheckinPicker, setShowCheckinPicker] = useState(false);
   const [showCheckoutPicker, setShowCheckoutPicker] = useState(false);
 
-  // Step 2: Identity Profiles
+  // Step 2: Identity Profiles (Full profile like website)
   const [signerFullName, setSignerFullName] = useState('');
   const [signerIdNumber, setSignerIdNumber] = useState('');
+  const [signerIdIssuedDate, setSignerIdIssuedDate] = useState(new Date());
+  const [signerIdIssuedPlace, setSignerIdIssuedPlace] = useState('');
+  const [signerDateOfBirth, setSignerDateOfBirth] = useState(new Date(2000, 0, 1));
   const [signerPhone, setSignerPhone] = useState('');
+  const [signerEmail, setSignerEmail] = useState('');
   const [signerAddress, setSignerAddress] = useState('');
+  const [signerTemporaryResidence, setSignerTemporaryResidence] = useState('');
+  const [signerProvinceId, setSignerProvinceId] = useState('');
+  const [signerWardId, setSignerWardId] = useState('');
+  const [signerFrontImageUrl, setSignerFrontImageUrl] = useState('');
+  const [signerBackImageUrl, setSignerBackImageUrl] = useState('');
+  const [showSignerDobPicker, setShowSignerDobPicker] = useState(false);
+  const [showSignerIdDatePicker, setShowSignerIdDatePicker] = useState(false);
+  const [searchingCccd, setSearchingCccd] = useState(false);
   const [otherTenants, setOtherTenants] = useState([]);
 
   // Step 3: Utility Readings
@@ -72,10 +84,20 @@ export default function CreateContractModal({
     setDepositAmount('');
     setNumberOfOccupants('1');
     setNotes('');
+    // Reset full profile fields
     setSignerFullName('');
     setSignerIdNumber('');
+    setSignerIdIssuedDate(new Date());
+    setSignerIdIssuedPlace('');
+    setSignerDateOfBirth(new Date(2000, 0, 1));
     setSignerPhone('');
+    setSignerEmail('');
     setSignerAddress('');
+    setSignerTemporaryResidence('');
+    setSignerProvinceId('');
+    setSignerWardId('');
+    setSignerFrontImageUrl('');
+    setSignerBackImageUrl('');
     setOtherTenants([]);
     setElectricityReading('');
     setWaterReading('');
@@ -116,8 +138,28 @@ export default function CreateContractModal({
         showToast('Vui lòng nhập số CCCD/CMND', 'warning');
         return;
       }
+      if (!signerIdIssuedPlace.trim()) {
+        showToast('Vui lòng nhập nơi cấp CCCD', 'warning');
+        return;
+      }
       if (!signerPhone.trim()) {
         showToast('Vui lòng nhập số điện thoại', 'warning');
+        return;
+      }
+      if (!signerAddress.trim()) {
+        showToast('Vui lòng nhập địa chỉ', 'warning');
+        return;
+      }
+      if (!signerTemporaryResidence.trim()) {
+        showToast('Vui lòng nhập địa chỉ tạm trú', 'warning');
+        return;
+      }
+      if (!signerFrontImageUrl.trim()) {
+        showToast('Vui lòng nhập URL ảnh mặt trước CCCD', 'warning');
+        return;
+      }
+      if (!signerBackImageUrl.trim()) {
+        showToast('Vui lòng nhập URL ảnh mặt sau CCCD', 'warning');
         return;
       }
     }
@@ -133,36 +175,67 @@ export default function CreateContractModal({
     try {
       setLoading(true);
 
-      // Build contract data
+      // Build contract data with full profile (matching website format)
       const contractData = {
         roomId: selectedRoom,
         checkinDate: checkinDate.toISOString(),
         checkoutDate: checkoutDate.toISOString(),
         depositAmount: parseFloat(depositAmount),
         numberOfOccupants: parseInt(numberOfOccupants),
-        notes: notes.trim(),
+        notes: notes.trim() || null,
         
-        // Signer profile
-        signerProfile: {
-          fullName: signerFullName.trim(),
-          identificationNumber: signerIdNumber.trim(),
-          phoneNumber: signerPhone.trim(),
-          address: signerAddress.trim(),
-        },
-        
-        // Other tenants
-        identityProfiles: otherTenants,
+        // Full profiles array (first one is signer/representative)
+        profilesInContract: [
+          {
+            userId: null, // Will be set by backend if found
+            fullName: signerFullName.trim(),
+            dateOfBirth: signerDateOfBirth.toISOString(),
+            phoneNumber: signerPhone.trim(),
+            email: signerEmail.trim() || null,
+            provinceId: signerProvinceId || '01', // Default if not selected
+            wardId: signerWardId || '00001', // Default if not selected
+            address: signerAddress.trim(),
+            temporaryResidence: signerTemporaryResidence.trim(),
+            citizenIdNumber: signerIdNumber.trim(),
+            citizenIdIssuedDate: signerIdIssuedDate.toISOString(),
+            citizenIdIssuedPlace: signerIdIssuedPlace.trim(),
+            notes: null,
+            avatarUrl: null,
+            frontImageUrl: signerFrontImageUrl.trim(),
+            backImageUrl: signerBackImageUrl.trim(),
+          },
+          // Add other tenants with full profile data
+          ...otherTenants.map(tenant => ({
+            userId: null,
+            fullName: tenant.fullName || '',
+            dateOfBirth: tenant.dateOfBirth ? new Date(tenant.dateOfBirth).toISOString() : new Date(2000, 0, 1).toISOString(),
+            phoneNumber: tenant.phoneNumber || '',
+            email: tenant.email || null,
+            provinceId: tenant.provinceId || '01',
+            wardId: tenant.wardId || '00001',
+            address: tenant.address || '',
+            temporaryResidence: tenant.temporaryResidence || tenant.address || '',
+            citizenIdNumber: tenant.identificationNumber || '',
+            citizenIdIssuedDate: tenant.citizenIdIssuedDate ? new Date(tenant.citizenIdIssuedDate).toISOString() : new Date().toISOString(),
+            citizenIdIssuedPlace: tenant.citizenIdIssuedPlace || '',
+            notes: null,
+            avatarUrl: null,
+            frontImageUrl: tenant.frontImageUrl || '',
+            backImageUrl: tenant.backImageUrl || '',
+          }))
+        ],
         
         // Utility readings
-        electricityReading: electricityReading ? {
-          reading: parseFloat(electricityReading),
-          readingDate: readingDate.toISOString(),
-        } : null,
-        
-        waterReading: waterReading ? {
-          reading: parseFloat(waterReading),
-          readingDate: readingDate.toISOString(),
-        } : null,
+        electricityReading: {
+          price: null,
+          note: null,
+          currentIndex: electricityReading ? parseFloat(electricityReading) : 0,
+        },
+        waterReading: {
+          price: null,
+          note: null,
+          currentIndex: waterReading ? parseFloat(waterReading) : 0,
+        },
       };
 
       await onSubmit(contractData);
@@ -179,10 +252,65 @@ export default function CreateContractModal({
     }
   };
 
+  // Search CCCD to auto-fill profile data
+  const handleSearchCccd = async () => {
+    if (!signerIdNumber.trim()) {
+      showToast('Vui lòng nhập số CCCD để tìm kiếm', 'warning');
+      return;
+    }
+
+    try {
+      setSearchingCccd(true);
+      // TODO: Implement API call to search profile by CCCD
+      // For now, show message that feature is coming
+      // const API_BASE_URL = 'your-api-url';
+      // const response = await fetch(`${API_BASE_URL}/api/IdentityProfile/search?citizenId=${signerIdNumber.trim()}`);
+      // if (response.ok) {
+      //   const profile = await response.json();
+      //   setSignerFullName(profile.fullName || '');
+      //   setSignerDateOfBirth(profile.dateOfBirth ? new Date(profile.dateOfBirth) : new Date(2000, 0, 1));
+      //   setSignerPhone(profile.phoneNumber || '');
+      //   setSignerEmail(profile.email || '');
+      //   setSignerIdIssuedDate(profile.citizenIdIssuedDate ? new Date(profile.citizenIdIssuedDate) : new Date());
+      //   setSignerIdIssuedPlace(profile.citizenIdIssuedPlace || '');
+      //   setSignerAddress(profile.address || '');
+      //   setSignerTemporaryResidence(profile.temporaryResidence || '');
+      //   setSignerFrontImageUrl(profile.frontImageUrl || '');
+      //   setSignerBackImageUrl(profile.backImageUrl || '');
+      //   showToast('Đã tìm thấy thông tin!', 'success');
+      // } else {
+      //   showToast('Không tìm thấy thông tin với số CCCD này', 'info');
+      // }
+      
+      // Simulate search delay
+      await new Promise(resolve => setTimeout(resolve, 500));
+      showToast('Tính năng tìm kiếm CCCD đang được phát triển', 'info');
+    } catch (error) {
+      console.error('Error searching CCCD:', error);
+      showToast('Lỗi khi tìm kiếm, vui lòng thử lại', 'error');
+    } finally {
+      setSearchingCccd(false);
+    }
+  };
+
   const addTenant = () => {
     setOtherTenants([
       ...otherTenants,
-      { fullName: '', identificationNumber: '', phoneNumber: '', address: '' },
+      { 
+        fullName: '', 
+        identificationNumber: '', 
+        citizenIdIssuedDate: null,
+        citizenIdIssuedPlace: '',
+        dateOfBirth: null,
+        phoneNumber: '', 
+        email: '',
+        address: '',
+        temporaryResidence: '',
+        provinceId: '',
+        wardId: '',
+        frontImageUrl: '',
+        backImageUrl: '',
+      },
     ]);
   };
 
@@ -369,13 +497,40 @@ export default function CreateContractModal({
               </View>
             )}
 
-            {/* Step 2: Identity Profiles */}
+            {/* Step 2: Identity Profiles - Full fields like website */}
             {step === 2 && (
               <View>
                 <Text style={styles.stepTitle}>Thông tin người thuê</Text>
 
-                <Text style={styles.subsectionTitle}>Người ký hợp đồng</Text>
+                <Text style={styles.subsectionTitle}>Người ký hợp đồng (Đại diện)</Text>
 
+                {/* Search by CCCD */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Số CCCD/CMND <Text style={styles.required}>*</Text></Text>
+                  <View style={styles.searchRow}>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      value={signerIdNumber}
+                      onChangeText={setSignerIdNumber}
+                      placeholder="Nhập số CCCD/CMND"
+                      keyboardType="number-pad"
+                    />
+                    <TouchableOpacity 
+                      style={styles.searchButton}
+                      onPress={handleSearchCccd}
+                      disabled={searchingCccd}
+                    >
+                      {searchingCccd ? (
+                        <ActivityIndicator size="small" color="#FFF" />
+                      ) : (
+                        <Ionicons name="search" size={20} color="#FFF" />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.helperText}>💡 Nhấn tìm kiếm để tự động điền thông tin (nếu đã có trong hệ thống)</Text>
+                </View>
+
+                {/* Full Name */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>Họ và tên <Text style={styles.required}>*</Text></Text>
                   <TextInput
@@ -386,16 +541,31 @@ export default function CreateContractModal({
                   />
                 </View>
 
+                {/* Date of Birth */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label}>Số CCCD/CMND <Text style={styles.required}>*</Text></Text>
-                  <TextInput
-                    style={styles.input}
-                    value={signerIdNumber}
-                    onChangeText={setSignerIdNumber}
-                    placeholder="Nhập số CCCD/CMND"
-                  />
+                  <Text style={styles.label}>Ngày sinh <Text style={styles.required}>*</Text></Text>
+                  <TouchableOpacity
+                    style={styles.dateButton}
+                    onPress={() => setShowSignerDobPicker(true)}
+                  >
+                    <Ionicons name="calendar-outline" size={20} color="#666" />
+                    <Text style={styles.dateText}>{formatDate(signerDateOfBirth)}</Text>
+                  </TouchableOpacity>
+                  {showSignerDobPicker && (
+                    <DateTimePicker
+                      value={signerDateOfBirth}
+                      mode="date"
+                      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                      maximumDate={new Date()}
+                      onChange={(event, date) => {
+                        setShowSignerDobPicker(Platform.OS === 'ios');
+                        if (date) setSignerDateOfBirth(date);
+                      }}
+                    />
+                  )}
                 </View>
 
+                {/* Phone */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>Số điện thoại <Text style={styles.required}>*</Text></Text>
                   <TextInput
@@ -407,13 +577,101 @@ export default function CreateContractModal({
                   />
                 </View>
 
+                {/* Email */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label}>Địa chỉ (Tùy chọn)</Text>
+                  <Text style={styles.label}>Email</Text>
                   <TextInput
                     style={styles.input}
+                    value={signerEmail}
+                    onChangeText={setSignerEmail}
+                    placeholder="Nhập email (tùy chọn)"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                {/* ID Issued Date */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Ngày cấp CCCD <Text style={styles.required}>*</Text></Text>
+                  <TouchableOpacity
+                    style={styles.dateButton}
+                    onPress={() => setShowSignerIdDatePicker(true)}
+                  >
+                    <Ionicons name="calendar-outline" size={20} color="#666" />
+                    <Text style={styles.dateText}>{formatDate(signerIdIssuedDate)}</Text>
+                  </TouchableOpacity>
+                  {showSignerIdDatePicker && (
+                    <DateTimePicker
+                      value={signerIdIssuedDate}
+                      mode="date"
+                      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                      maximumDate={new Date()}
+                      onChange={(event, date) => {
+                        setShowSignerIdDatePicker(Platform.OS === 'ios');
+                        if (date) setSignerIdIssuedDate(date);
+                      }}
+                    />
+                  )}
+                </View>
+
+                {/* ID Issued Place */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Nơi cấp CCCD <Text style={styles.required}>*</Text></Text>
+                  <TextInput
+                    style={styles.input}
+                    value={signerIdIssuedPlace}
+                    onChangeText={setSignerIdIssuedPlace}
+                    placeholder="VD: Cục Cảnh sát QLHC về TTXH"
+                  />
+                </View>
+
+                {/* Address */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Địa chỉ thường trú <Text style={styles.required}>*</Text></Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
                     value={signerAddress}
                     onChangeText={setSignerAddress}
-                    placeholder="Nhập địa chỉ"
+                    placeholder="Nhập địa chỉ thường trú"
+                    multiline
+                    numberOfLines={2}
+                  />
+                </View>
+
+                {/* Temporary Residence */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Địa chỉ tạm trú <Text style={styles.required}>*</Text></Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
+                    value={signerTemporaryResidence}
+                    onChangeText={setSignerTemporaryResidence}
+                    placeholder="Nhập địa chỉ tạm trú (nơi ở hiện tại)"
+                    multiline
+                    numberOfLines={2}
+                  />
+                </View>
+
+                {/* Front Image URL */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>URL ảnh mặt trước CCCD <Text style={styles.required}>*</Text></Text>
+                  <TextInput
+                    style={styles.input}
+                    value={signerFrontImageUrl}
+                    onChangeText={setSignerFrontImageUrl}
+                    placeholder="https://..."
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                {/* Back Image URL */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>URL ảnh mặt sau CCCD <Text style={styles.required}>*</Text></Text>
+                  <TextInput
+                    style={styles.input}
+                    value={signerBackImageUrl}
+                    onChangeText={setSignerBackImageUrl}
+                    placeholder="https://..."
+                    autoCapitalize="none"
                   />
                 </View>
 
@@ -810,5 +1068,18 @@ const styles = StyleSheet.create({
     color: '#999',
     marginTop: 5,
     fontStyle: 'italic',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  searchButton: {
+    backgroundColor: '#007AFF',
+    padding: 12,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 48,
   },
 });

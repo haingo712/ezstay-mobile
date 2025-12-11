@@ -164,7 +164,7 @@ export default function OTPVerificationScreen({ route, navigation }) {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.logoText}>🏠 EZStay</Text>
+          <Text style={styles.logoText}> EZStay</Text>
           <Text style={styles.title}>Email Verification</Text>
           <Text style={styles.description}>
             We've sent a 6-digit code to{'\n'}

@@ -89,7 +89,7 @@ export default function LoginScreen({ navigation }) {
       >
         {/* Logo */}
         <View style={styles.logoContainer}>
-          <Text style={styles.logoText}>🏠 EZStay</Text>
+          <Text style={styles.logoText}> EZStay</Text>
           <Text style={styles.subtitle}>{t('auth.findPerfectRoom')}</Text>
         </View>
 

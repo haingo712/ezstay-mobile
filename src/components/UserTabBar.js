@@ -26,7 +26,7 @@ import PaymentScreen from '../screens/PaymentScreen';
 
 const UserTab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator();
-const PaymentStack = createNativeStackNavigator();
+const FavoritesStack = createNativeStackNavigator();
 const ChatStack = createNativeStackNavigator();
 const ContractsStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
@@ -73,27 +73,40 @@ function HomeStackScreen() {
   );
 }
 
-// Payment Stack Navigator - For paying bills (deposit, rent, utilities)
-function PaymentStackScreen() {
-  const { t, language } = useLanguage();
+// Favorites Stack Navigator
+function FavoritesStackScreen() {
+  const { t } = useLanguage();
   return (
-    <PaymentStack.Navigator 
+    <FavoritesStack.Navigator 
       screenOptions={{ 
         headerShown: true,
         contentStyle: { backgroundColor: '#fff' }
       }}
     >
-      <PaymentStack.Screen 
-        name="PaymentMain" 
-        component={PaymentScreen}
-        options={{ title: language === 'vi' ? 'Thanh toán' : 'Payment' }}
+      <FavoritesStack.Screen 
+        name="FavoritesMain" 
+        component={FavoritesScreen}
+        options={{ title: t('favorites.title') }}
       />
-      <PaymentStack.Screen 
-        name="PaymentHistory" 
-        component={PaymentHistoryScreen}
-        options={{ title: t('settings.paymentHistory') || 'Lịch sử thanh toán' }}
+      <FavoritesStack.Screen 
+        name="RentalPostDetail" 
+        component={RentalPostDetailScreen}
+        options={{ title: t('home.postDetails') }}
       />
-    </PaymentStack.Navigator>
+      <FavoritesStack.Screen 
+        name="BoardingHouseDetail" 
+        component={BoardingHouseDetailScreen}
+        options={{ title: t('home.houseDetails') }}
+      />
+      <FavoritesStack.Screen 
+        name="ChatDetail" 
+        component={ChatDetailScreen}
+        options={{ 
+          title: t('chat.title'),
+          tabBarStyle: { display: 'none' }
+        }}
+      />
+    </FavoritesStack.Navigator>
   );
 }
 
@@ -150,7 +163,7 @@ function ContractsStackScreen() {
 
 // Settings Stack Navigator
 function SettingsStackScreen() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   return (
     <SettingsStack.Navigator 
       screenOptions={{ 
@@ -223,8 +236,8 @@ export default function UserTabBar() {
 
           if (route.name === 'HomeTab') {
             iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'PaymentTab') {
-            iconName = focused ? 'wallet' : 'wallet-outline';
+          } else if (route.name === 'FavoritesTab') {
+            iconName = focused ? 'heart' : 'heart-outline';
           } else if (route.name === 'ContractsTab') {
             iconName = focused ? 'document-text' : 'document-text-outline';
           } else if (route.name === 'ChatTab') {
@@ -254,9 +267,9 @@ export default function UserTabBar() {
         options={{ title: t('home.title') }}
       />
       <UserTab.Screen 
-        name="PaymentTab" 
-        component={PaymentStackScreen}
-        options={{ title: language === 'vi' ? 'Thanh toán' : 'Payment' }}
+        name="FavoritesTab" 
+        component={FavoritesStackScreen}
+        options={{ title: t('favorites.title') }}
       />
       <UserTab.Screen 
         name="ContractsTab" 
