@@ -293,8 +293,10 @@ export default function ContractsScreen({ route, navigation }) {
       onSign={() => handleSign(item)}
       onCancel={() => handleCancelPress(item)}
       onExtend={() => handleExtendPress(item)}
-      onUpload={() => handleUploadPress(item)}
+      onUploadImages={() => handleUploadPress(item)}
       onDelete={() => handleDelete(item)}
+      onPreviewPdf={() => handlePreviewPDF(item)}
+      onPrintPdf={() => handlePrintPDF(item)}
     />
   );
 

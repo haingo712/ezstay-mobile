@@ -51,7 +51,7 @@ export default function HomeScreen({ navigation }) {
   const loadHomeData = async () => {
     try {
       setLoading(true);
-      console.log('🏠 Loading home screen data...');
+      console.log(' Loading home screen data...');
       
       // Load all posts
       const posts = await rentalPostService.getAllPosts().catch(err => {

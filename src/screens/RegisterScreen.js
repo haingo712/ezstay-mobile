@@ -102,7 +102,7 @@ export default function RegisterScreen({ navigation }) {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.logoText}>🏠 EZStay</Text>
+          <Text style={styles.logoText}> EZStay</Text>
           <Text style={styles.title}>{t('auth.createAccount')}</Text>
           <Text style={styles.description}>{t('auth.signUpToStart')}</Text>
         </View>

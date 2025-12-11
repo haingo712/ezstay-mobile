@@ -48,17 +48,17 @@ export default function MyRentalRequestsScreen({ navigation }) {
             if (roomId) {
               // getById returns { room: {...}, amenities: [...] }
               const roomData = await roomService.getById(roomId);
-              console.log('🏠 Room data for request:', JSON.stringify(roomData, null, 2));
+              console.log(' Room data for request:', JSON.stringify(roomData, null, 2));
               
               // Extract room from response - handle multiple response formats
               const room = roomData?.room || roomData?.Room || roomData;
-              console.log('🏠 Extracted room:', JSON.stringify(room, null, 2));
+              console.log(' Extracted room:', JSON.stringify(room, null, 2));
               
               const roomName = room?.roomName || room?.RoomName || room?.name || room?.Name || null;
               const roomPrice = room?.price || room?.Price || 0;
               const houseId = room?.houseId || room?.HouseId || room?.boardingHouseId || room?.BoardingHouseId;
               
-              console.log('🏠 Room info - Name:', roomName, 'HouseId:', houseId);
+              console.log(' Room info - Name:', roomName, 'HouseId:', houseId);
               
               // Fetch boarding house info to get the name
               let boardingHouseName = null;

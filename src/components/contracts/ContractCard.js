@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-export default function ContractCard({ contract, onView, onEdit, onDelete, onCancel, onExtend, onUploadImages, onSign }) {
+export default function ContractCard({ contract, onView, onEdit, onDelete, onCancel, onExtend, onUploadImages, onSign, onPreviewPdf, onPrintPdf }) {
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
@@ -22,10 +22,12 @@ export default function ContractCard({ contract, onView, onEdit, onDelete, onCan
         return '#FF9500';
       case 1: // Active
         return '#34C759';
-      case 2: // Expired
-        return '#FF3B30';
-      case 3: // Cancelled
+      case 2: // Cancelled
         return '#999';
+      case 3: // Expired
+        return '#FF3B30';
+      case 4: // CancelledByOwner
+        return '#8E8E93';
       default:
         return '#999';
     }
@@ -38,9 +40,11 @@ export default function ContractCard({ contract, onView, onEdit, onDelete, onCan
       case 1:
         return 'Active';
       case 2:
-        return 'Expired';
-      case 3:
         return 'Cancelled';
+      case 3:
+        return 'Expired';
+      case 4:
+        return 'Cancelled by Owner';
       default:
         return 'Unknown';
     }
@@ -114,11 +118,29 @@ export default function ContractCard({ contract, onView, onEdit, onDelete, onCan
 
       {/* Action Buttons */}
       <View style={styles.actions}>
+        {/* View button - always visible */}
         <TouchableOpacity style={styles.actionBtn} onPress={() => onView(contract)}>
           <Ionicons name="eye-outline" size={20} color="#007AFF" />
           <Text style={styles.actionText}>View</Text>
         </TouchableOpacity>
 
+        {/* PDF Preview - available for CancelledByOwner(4), Expired(3), Active(1) */}
+        {(contractStatus === 4 || contractStatus === 3 || contractStatus === 1) && onPreviewPdf && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onPreviewPdf(contract)}>
+            <Ionicons name="document-outline" size={20} color="#5856D6" />
+            <Text style={styles.actionText}>PDF</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Print PDF - available for CancelledByOwner(4), Expired(3), Active(1) */}
+        {(contractStatus === 4 || contractStatus === 3 || contractStatus === 1) && onPrintPdf && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onPrintPdf(contract)}>
+            <Ionicons name="print-outline" size={20} color="#34C759" />
+            <Text style={styles.actionText}>Print</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Edit - only for Pending (status 0) */}
         {contractStatus === 0 && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onEdit(contract)}>
             <Ionicons name="create-outline" size={20} color="#34C759" />
@@ -126,21 +148,23 @@ export default function ContractCard({ contract, onView, onEdit, onDelete, onCan
           </TouchableOpacity>
         )}
 
-        {/* Show Sign button if Owner hasn't signed yet and contract is not cancelled */}
-        {!hasOwnerSignature && contractStatus !== 3 && (
+        {/* Sign button - if Owner hasn't signed yet and contract is not cancelled/expired */}
+        {!hasOwnerSignature && contractStatus !== 2 && contractStatus !== 3 && contractStatus !== 4 && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onSign(contract)}>
             <Ionicons name="document-text-outline" size={20} color="#FF9500" />
             <Text style={styles.actionText}>Sign</Text>
           </TouchableOpacity>
         )}
 
-        {contractStatus === 1 && (
+        {/* Extend - for Active(1) and Expired(3) */}
+        {(contractStatus === 1 || contractStatus === 3) && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onExtend(contract)}>
             <Ionicons name="time-outline" size={20} color="#5856D6" />
             <Text style={styles.actionText}>Extend</Text>
           </TouchableOpacity>
         )}
 
+        {/* Cancel - only for Pending(0) or Active(1) */}
         {(contractStatus === 0 || contractStatus === 1) && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onCancel(contract)}>
             <Ionicons name="close-circle-outline" size={20} color="#FF3B30" />
@@ -148,11 +172,15 @@ export default function ContractCard({ contract, onView, onEdit, onDelete, onCan
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity style={styles.actionBtn} onPress={() => onUploadImages(contract)}>
-          <Ionicons name="image-outline" size={20} color="#666" />
-          <Text style={styles.actionText}>Images</Text>
-        </TouchableOpacity>
+        {/* Images - available for Pending(0), Active(1) */}
+        {(contractStatus === 0 || contractStatus === 1) && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onUploadImages(contract)}>
+            <Ionicons name="image-outline" size={20} color="#666" />
+            <Text style={styles.actionText}>Images</Text>
+          </TouchableOpacity>
+        )}
 
+        {/* Delete - only for Pending (status 0) */}
         {contractStatus === 0 && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onDelete(contract)}>
             <Ionicons name="trash-outline" size={20} color="#FF3B30" />

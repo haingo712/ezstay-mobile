@@ -314,19 +314,19 @@ class ContractService {
   }
 
   /**
-   * Sign contract with signature URL
-   * Backend: PUT /api/Contract/{id}/sign-contract
+   * Sign contract with signature URL (Owner)
+   * Backend: PUT /api/Contract/{id}/sign-contract/owner
    * Body: raw JSON string (not an object)
    * C# signature: [FromBody] string ownerSignature
    */
   async signContract(contractId, signatureUrl) {
     try {
       const authHeader = await this.getAuthHeader();
-      console.log('✍️ Signing contract:', contractId);
-      console.log('🖼️ Signature URL:', signatureUrl);
+      console.log('✍️ Signing contract as Owner:', contractId);
+      console.log('🖼️ Signature URL length:', signatureUrl?.length);
 
       const response = await fetch(
-        `${this.apiUrl}/${contractId}/sign-contract`,
+        `${this.apiUrl}/${contractId}/sign-contract/owner`,
         {
           method: 'PUT',
           headers: {
@@ -340,6 +340,7 @@ class ContractService {
 
       if (!response.ok) {
         const errorText = await response.text();
+        console.error('❌ Sign contract error:', errorText);
         throw new Error(`Failed to sign contract: ${errorText}`);
       }
 

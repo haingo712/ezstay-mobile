@@ -102,12 +102,12 @@ class ReviewService {
 
   /**
    * Get rating summary from BoardingHouse API
-   * Backend: GET /api/BoardingHouse/{id}/rating-feedback
+   * Backend: GET /api/BoardingHouses/{id}/rating-feedback
    */
   async getRatingSummary(houseId) {
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/BoardingHouse/${houseId}/rating-feedback`,
+        `${API_BASE_URL}/api/BoardingHouses/${houseId}/rating-feedback`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
